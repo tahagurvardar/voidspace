@@ -59,8 +59,8 @@ void main() {
   color += vec3(0.55, 0.5, 0.6) * wave;
   if (aSeed > 0.986) color = vec3(0.96, 0.97, 1.0);
   vColor = color;
-  float edge = radial > 0.9 ? 1.0 : 0.5;
-  vAlpha = (0.32 + 0.68 * (1.0 - depth)) * edge * (1.0 - 0.45 * uDim);
+  float edge = radial > 0.9 ? 1.0 : 0.62;
+  vAlpha = (0.42 + 0.58 * (1.0 - depth)) * edge * (1.0 - 0.45 * uDim);
 }
 `;
 
@@ -70,8 +70,10 @@ varying float vAlpha;
 void main() {
   vec2 c = gl_PointCoord - 0.5;
   float d = length(c);
-  float a = smoothstep(0.5, 0.0, d);
-  a *= a;
+  // Bright core plus a soft halo: reads as light, not as dots.
+  float core = smoothstep(0.2, 0.0, d);
+  float halo = smoothstep(0.5, 0.04, d);
+  float a = core + halo * halo * 0.5;
   if (a < 0.01) discard;
   gl_FragColor = vec4(vColor, a * vAlpha);
 }

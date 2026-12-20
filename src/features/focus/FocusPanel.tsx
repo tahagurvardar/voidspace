@@ -159,7 +159,7 @@ export function FocusPanel({ onNavigate }: { onNavigate: (m: AppMode) => void })
         Focus
       </h1>
 
-      <div className="relative z-10 flex flex-1 flex-col items-center gap-4 px-4 pt-5 pb-[clamp(5.5rem,18dvh,11rem)] sm:pt-7">
+      <div className="relative z-10 flex flex-1 flex-col items-center gap-4 px-4 pt-5 pb-[calc(15dvh+1.25rem)] sm:pt-7">
         {/* Kind selector + secondary controls */}
         <div className="flex w-full max-w-5xl flex-wrap items-center justify-center gap-3 sm:justify-between">
           <div className="vs-segment" role="group" aria-label="Session type">
@@ -194,7 +194,7 @@ export function FocusPanel({ onNavigate }: { onNavigate: (m: AppMode) => void })
 
         {/* The ring */}
         <div className="flex flex-1 items-center justify-center">
-          <div className="relative grid size-[clamp(15.5rem,min(78vw,54dvh),27rem)] place-items-center">
+          <div className="relative grid size-[clamp(15rem,min(78vw,50dvh),26rem)] place-items-center">
             <svg viewBox="0 0 200 200" className="absolute inset-0 overflow-visible" aria-hidden="true">
               <defs>
                 <linearGradient id={gradientId} x1="0" y1="0" x2="1" y2="1">

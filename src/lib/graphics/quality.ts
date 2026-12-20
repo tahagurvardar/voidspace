@@ -26,19 +26,19 @@ export interface SculptureProfile {
 export function sculptureProfile(quality: GraphicsQuality, reducedMotion: boolean, deviceDpr = 1): SculptureProfile {
   const dpr = Math.max(1, deviceDpr || 1);
   if (reducedMotion || quality === 'reduced') {
-    return { tier: 'reduced', adaptive: false, particles: 9000, startFraction: 1, minFraction: 1, fps: 0, maxDpr: Math.min(dpr, 1.5), dust: 160, orbitTrail: 1, still: true };
+    return { tier: 'reduced', adaptive: false, particles: 16000, startFraction: 1, minFraction: 1, fps: 0, maxDpr: Math.min(dpr, 1.5), dust: 160, orbitTrail: 1, still: true };
   }
   switch (quality) {
     case 'lite':
-      return { tier: 'lite', adaptive: false, particles: 6000, startFraction: 1, minFraction: 1, fps: 30, maxDpr: 1, dust: 120, orbitTrail: 6, still: false };
+      return { tier: 'lite', adaptive: false, particles: 10000, startFraction: 1, minFraction: 1, fps: 30, maxDpr: 1, dust: 120, orbitTrail: 6, still: false };
     case 'cinematic':
-      return { tier: 'cinematic', adaptive: false, particles: 28000, startFraction: 1, minFraction: 1, fps: 60, maxDpr: Math.min(dpr, 2), dust: 420, orbitTrail: 18, still: false };
+      return { tier: 'cinematic', adaptive: false, particles: 40000, startFraction: 1, minFraction: 1, fps: 60, maxDpr: Math.min(dpr, 2), dust: 420, orbitTrail: 18, still: false };
     case 'standard':
-      return { tier: 'standard', adaptive: false, particles: 14000, startFraction: 1, minFraction: 1, fps: 45, maxDpr: Math.min(dpr, 1.5), dust: 260, orbitTrail: 12, still: false };
+      return { tier: 'standard', adaptive: false, particles: 22000, startFraction: 1, minFraction: 1, fps: 45, maxDpr: Math.min(dpr, 1.5), dust: 260, orbitTrail: 12, still: false };
     case 'auto':
     default:
-      // Conservative start: about 8k particles at 30 fps and DPR ≤ 1.25, then adapt.
-      return { tier: 'standard', adaptive: true, particles: 14000, startFraction: 0.55, minFraction: 0.3, fps: 30, maxDpr: Math.min(dpr, 1.25), dust: 200, orbitTrail: 10, still: false };
+      // Conservative start: about 12k particles at 30 fps and DPR ≤ 1.25, then adapt.
+      return { tier: 'standard', adaptive: true, particles: 22000, startFraction: 0.55, minFraction: 0.3, fps: 30, maxDpr: Math.min(dpr, 1.25), dust: 200, orbitTrail: 10, still: false };
   }
 }
 

@@ -125,8 +125,8 @@ export function damp(current: number, target: number, lambda: number, dt: number
  * 0..100 viewBox; the same tilt as the WebGL default view.
  */
 export function projectedKnotPaths(filaments = 7, samples = 260): string[] {
-  const tiltX = 0.55;
-  const tiltY = -0.5;
+  const tiltX = 0.32;
+  const tiltY = -0.28;
   const paths: string[] = [];
   for (let f = 0; f < filaments; f++) {
     const angle = (f / filaments) * TAU;

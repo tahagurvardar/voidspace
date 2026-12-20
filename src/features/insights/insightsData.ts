@@ -1,4 +1,5 @@
 import { sessionKind, type FocusSession, type Thought, type ThoughtCategory } from '@/types';
+import { APP_LOCALE } from '@/lib/utils/time';
 
 /**
  * Pure aggregations for Insights. Everything is derived from stored records;
@@ -91,7 +92,7 @@ export interface Bucket {
 }
 
 /** Daily buckets for short ranges, Monday-based weekly buckets beyond 31 days. */
-export function focusBuckets(sessions: readonly FocusSession[], range: DateRange, locale?: string): Bucket[] {
+export function focusBuckets(sessions: readonly FocusSession[], range: DateRange, locale: string = APP_LOCALE): Bucket[] {
   const perDay = focusByDay(sessions, range);
   if (range.days.length <= 31) {
     const fmt = new Intl.DateTimeFormat(locale, range.days.length <= 7 ? { weekday: 'short' } : { day: 'numeric', month: 'short' });
@@ -115,7 +116,7 @@ export interface MonthTotal {
 }
 
 /** Focus totals for the `months` calendar months ending with the month containing `endTs`. */
-export function monthlyTotals(sessions: readonly FocusSession[], endTs: number, months = 6, locale?: string): MonthTotal[] {
+export function monthlyTotals(sessions: readonly FocusSession[], endTs: number, months = 6, locale: string = APP_LOCALE): MonthTotal[] {
   const end = new Date(endTs);
   const fmt = new Intl.DateTimeFormat(locale, { month: 'short' });
   const out: MonthTotal[] = [];
@@ -233,7 +234,7 @@ export function summarize(
 }
 
 /** Thoughts created per bucket (same bucketing as focus). */
-export function thoughtBuckets(thoughts: readonly Thought[], range: DateRange, locale?: string): Array<{ start: number; label: string; count: number }> {
+export function thoughtBuckets(thoughts: readonly Thought[], range: DateRange, locale: string = APP_LOCALE): Array<{ start: number; label: string; count: number }> {
   const fake: FocusSession[] = [];
   for (const t of thoughts) {
     if (!inRange(t.createdAt, range)) continue;

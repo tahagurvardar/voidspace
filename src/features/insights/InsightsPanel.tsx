@@ -7,6 +7,7 @@ import { useFocusSessions, useThoughts } from '@/hooks/useLiveData';
 import { usePreferencesStore } from '@/store/preferencesStore';
 import { categoryMeta } from '@/features/clear/categories';
 import { cn } from '@/lib/utils/cn';
+import { APP_LOCALE } from '@/lib/utils/time';
 import {
   addDays,
   focusBuckets,
@@ -24,16 +25,16 @@ import {
   type RangePreset,
 } from './insightsData';
 
-const PRESETS: ReadonlyArray<{ id: RangePreset; label: string }> = [
-  { id: 'week', label: 'This week' },
-  { id: '7d', label: 'Last 7 days' },
-  { id: '30d', label: 'Last 30 days' },
-  { id: '90d', label: 'Last 90 days' },
-  { id: 'custom', label: 'Custom range' },
+const PRESETS: ReadonlyArray<{ id: RangePreset; label: string; short: string }> = [
+  { id: 'week', label: 'This week', short: 'Week' },
+  { id: '7d', label: 'Last 7 days', short: '7 days' },
+  { id: '30d', label: 'Last 30 days', short: '30 days' },
+  { id: '90d', label: 'Last 90 days', short: '90 days' },
+  { id: 'custom', label: 'Custom range', short: 'Custom' },
 ];
 
-const dayFmt = new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
-const timeFmt = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' });
+const dayFmt = new Intl.DateTimeFormat(APP_LOCALE, { weekday: 'short', day: 'numeric', month: 'short' });
+const timeFmt = new Intl.DateTimeFormat(APP_LOCALE, { hour: '2-digit', minute: '2-digit' });
 const isoDay = (ts: number) => {
   const d = new Date(ts);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -141,7 +142,7 @@ export function InsightsPanel({ onNavigate }: { onNavigate: (m: AppMode) => void
   const [now] = useState(() => Date.now());
   const [custom, setCustom] = useState(() => ({ from: isoDay(addDays(startOfDay(now), -13)), to: isoDay(now) }));
   const [sessionLimit, setSessionLimit] = useState(8);
-  const ids = { heading: useId(), focus: useId(), heat: useId(), recent: useId(), trend: useId(), activity: useId(), cats: useId(), goals: useId(), presetSel: useId() };
+  const ids = { heading: useId(), focus: useId(), heat: useId(), recent: useId(), trend: useId(), activity: useId(), cats: useId(), goals: useId(), };
 
   const range: DateRange = useMemo(() => {
     if (preset !== 'custom') return resolveRange(preset, now);
@@ -180,28 +181,19 @@ export function InsightsPanel({ onNavigate }: { onNavigate: (m: AppMode) => void
           <h1 id={ids.heading} tabIndex={-1} className="sr-only">
             Insights
           </h1>
-          <label htmlFor={ids.presetSel} className="sr-only">
-            Period
-          </label>
-          <div className="relative inline-flex items-center">
-            <select
-              id={ids.presetSel}
-              value={preset}
-              onChange={(e) => setPreset(e.target.value as RangePreset)}
-              className="font-display cursor-pointer appearance-none rounded-lg bg-transparent py-1 pr-8 text-[1.9rem] leading-tight text-ink outline-none hover:text-lavender focus-visible:outline-2 focus-visible:outline-lavender sm:text-[2.2rem]"
-            >
-              {PRESETS.map((p) => (
-                <option key={p.id} value={p.id} className="bg-panel font-sans text-base">
-                  {p.label}
-                </option>
-              ))}
-            </select>
-            <span aria-hidden="true" className="pointer-events-none absolute right-1 text-lg text-ink-muted">
-              ⌄
-            </span>
-          </div>
+          <p className="font-display text-[2rem] leading-tight text-ink outline-none sm:text-[2.4rem]" aria-hidden="true">
+            {PRESETS.find((p) => p.id === preset)?.label}
+          </p>
           <p className="text-sm text-ink-muted">{rangeLabel}</p>
         </div>
+        <div className="flex max-w-full min-w-0 flex-col items-start gap-3 sm:items-end">
+          <div className="vs-segment max-w-full overflow-x-auto" role="radiogroup" aria-label="Period">
+            {PRESETS.map((p) => (
+              <button key={p.id} type="button" role="radio" aria-checked={preset === p.id} onClick={() => setPreset(p.id)}>
+                {p.short}
+              </button>
+            ))}
+          </div>
         {preset === 'custom' && (
           <div className="flex flex-wrap items-end gap-3">
             <label className="flex flex-col gap-1 text-xs text-ink-muted">
@@ -214,6 +206,7 @@ export function InsightsPanel({ onNavigate }: { onNavigate: (m: AppMode) => void
             </label>
           </div>
         )}
+        </div>
       </div>
 
       {!ready && sessions.status !== 'error' && thoughts.status !== 'error' && <p className="py-16 text-center text-sm text-ink-muted">Loading…</p>}
@@ -235,9 +228,9 @@ export function InsightsPanel({ onNavigate }: { onNavigate: (m: AppMode) => void
       )}
 
       {view && !nothingYet && (
-        <div className="grid gap-x-14 gap-y-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-x-14 gap-y-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
           {/* Focus time */}
-          <section aria-labelledby={ids.focus} className="lg:border-r lg:border-line lg:pr-14">
+          <section aria-labelledby={ids.focus} className="min-w-0 lg:border-r lg:border-line lg:pr-14">
             <h2 id={ids.focus} className="sr-only">
               Focus time
             </h2>
@@ -263,7 +256,7 @@ export function InsightsPanel({ onNavigate }: { onNavigate: (m: AppMode) => void
             </div>
           </section>
 
-          <div className="flex flex-col gap-12">
+          <div className="flex min-w-0 flex-col gap-12">
             {/* Contribution heatmap */}
             <section aria-labelledby={ids.heat}>
               <SectionTitle id={ids.heat} aside={<span className="text-xs text-ink-faint">Last 18 weeks · daily goal {goalMinutes} min</span>}>
@@ -359,7 +352,7 @@ export function InsightsPanel({ onNavigate }: { onNavigate: (m: AppMode) => void
           </div>
 
           {/* Second row: trends, thinking, categories, goals */}
-          <div className="grid gap-x-14 gap-y-12 border-t border-line pt-12 sm:grid-cols-2 lg:col-span-2 xl:grid-cols-4">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-x-14 gap-y-12 border-t border-line pt-12 sm:grid-cols-2 lg:col-span-2 xl:grid-cols-4">
             <section aria-labelledby={ids.trend}>
               <SectionTitle id={ids.trend}>Monthly trend</SectionTitle>
               <Columns items={view.months.map((m) => ({ start: m.start, label: m.label, value: m.seconds }))} format={formatHoursMinutes} />

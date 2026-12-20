@@ -14,6 +14,15 @@ const CLUSTER_COLOR: Record<ClusterId, string> = {
   none: '#dfe3f6',
 };
 
+/** Deterministic background dust: (u, v, alpha) triples in unit screen space. */
+const DUST = (() => {
+  let seed = 9;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const out: number[] = [];
+  for (let i = 0; i < 260; i++) out.push(rnd(), rnd(), 0.12 + rnd() * 0.4);
+  return out;
+})();
+
 const MIN_ZOOM = 0.12;
 const MAX_ZOOM = 4;
 /** Above this many stars, far-out zoom levels draw plain dots instead of glow sprites. */
@@ -99,6 +108,30 @@ export const GalaxyCanvas = forwardRef<GalaxyCanvasHandle, Props>(function Galax
     const scale = Math.pow(cam.zoom, 0.6);
     const lod = L.nodes.length > LOD_THRESHOLD && cam.zoom < 0.45;
     const isMatch = (id: string) => !M || M.has(id);
+
+    // Background dust in screen space with slow parallax: depth without data.
+    const px = cam.x * cam.zoom * 0.12;
+    const py = cam.y * cam.zoom * 0.12;
+    for (let i = 0; i < DUST.length; i += 3) {
+      const x = (((DUST[i]! * w - px) % w) + w) % w;
+      const y = (((DUST[i + 1]! * h - py) % h) + h) % h;
+      ctx.fillStyle = `rgba(210, 214, 255, ${DUST[i + 2]})`;
+      ctx.fillRect(x, y, 1, 1);
+    }
+
+    // Soft nebula behind each category cluster (the colour key of the map).
+    for (const c of L.clusters) {
+      const x = sx(c.x);
+      const y = sy(c.y);
+      const r = Math.max(40, c.radius * cam.zoom * 1.7);
+      if (x + r < 0 || x - r > w || y + r < 0 || y - r > h) continue;
+      const grad = ctx.createRadialGradient(x, y, 0, x, y, r);
+      grad.addColorStop(0, `${CLUSTER_COLOR[c.id]}24`);
+      grad.addColorStop(0.5, `${CLUSTER_COLOR[c.id]}0d`);
+      grad.addColorStop(1, `${CLUSTER_COLOR[c.id]}00`);
+      ctx.fillStyle = grad;
+      ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    }
 
     // Cluster labels (only when the clusters are distinguishable).
     if (cam.zoom > 0.22) {
@@ -224,8 +257,8 @@ export const GalaxyCanvas = forwardRef<GalaxyCanvasHandle, Props>(function Galax
       const { w, h } = size.current;
       if (!w || !h) return;
       const b = props.current.layout.bounds;
-      const bw = b.maxX - b.minX + 160;
-      const bh = b.maxY - b.minY + 160;
+      const bw = b.maxX - b.minX + 120;
+      const bh = b.maxY - b.minY + 140;
       const zoom = Math.min(2.2, Math.min(w / bw, h / bh));
       setTarget({ x: (b.minX + b.maxX) / 2, y: (b.minY + b.maxY) / 2, zoom }, immediate);
     },

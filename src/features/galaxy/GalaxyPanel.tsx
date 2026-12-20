@@ -167,7 +167,7 @@ export function GalaxyPanel() {
 
       {/* Toolbar */}
       <div className="relative z-20 mx-auto flex w-full max-w-[110rem] flex-wrap items-center gap-2 px-4 pt-4 sm:px-8 lg:px-10">
-        <div className="relative w-full sm:w-80">
+        <div className="relative order-1 min-w-0 flex-1 sm:w-80 sm:flex-none">
           <Search size={16} className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-ink-faint" aria-hidden="true" />
           <label htmlFor={searchId} className="sr-only">
             Search thoughts
@@ -182,7 +182,7 @@ export function GalaxyPanel() {
             disabled={empty}
           />
         </div>
-        <div className="-mx-1 flex max-w-full items-center gap-1.5 overflow-x-auto px-1 py-1 sm:flex-1" role="group" aria-label="Filter by category">
+        <div className="order-3 -mx-1 flex w-full max-w-full items-center gap-1.5 overflow-x-auto px-1 py-1 sm:order-2 sm:w-auto sm:flex-1" role="group" aria-label="Filter by category">
           {CATEGORY_OPTIONS.map((c) => {
             const id: CategoryFilter = c.id ?? 'none';
             return (
@@ -197,7 +197,7 @@ export function GalaxyPanel() {
             Favorites
           </button>
         </div>
-        <div className="vs-segment ml-auto" role="group" aria-label="Galaxy view">
+        <div className="vs-segment order-2 ml-auto shrink-0 sm:order-3" role="group" aria-label="Galaxy view">
           <button type="button" aria-pressed={view === 'map'} onClick={() => changeView('map')}>
             <MapIcon size={14} aria-hidden="true" />
             Map
@@ -280,7 +280,7 @@ export function GalaxyPanel() {
               byId={byId}
               onSelect={selectAndReveal}
               onClose={() => setSelectedId(null)}
-              className="absolute inset-x-3 bottom-3 z-20 max-h-[62%] md:inset-x-auto md:top-4 md:right-8 md:bottom-auto md:max-h-[calc(100%-6rem)] md:w-[23rem] lg:right-10"
+              className="absolute inset-x-3 bottom-3 z-20 max-h-[52%] md:inset-x-auto md:top-4 md:right-8 md:bottom-auto md:max-h-[calc(100%-6rem)] md:w-[23rem] lg:right-10"
             />
           )}
         </div>

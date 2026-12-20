@@ -161,7 +161,7 @@ export function SettingsDialog() {
 
       <Section title="Focus">
         <form
-          className="flex flex-wrap items-start gap-2"
+          className="flex flex-wrap items-start gap-x-3 gap-y-2"
           noValidate
           onSubmit={(e) => {
             e.preventDefault();
@@ -200,12 +200,12 @@ export function SettingsDialog() {
               </p>
             )}
           </div>
-          <button type="submit" className="vs-btn vs-btn-ghost mt-6" disabled={!minutes}>
+          <button type="submit" className="vs-btn vs-btn-ghost vs-btn-sm mt-[1.85rem]" disabled={!minutes}>
             Set default
           </button>
         </form>
         <form
-          className="mt-4 flex flex-wrap items-start gap-2"
+          className="mt-4 flex flex-wrap items-start gap-x-3 gap-y-2"
           noValidate
           onSubmit={(e) => {
             e.preventDefault();
@@ -243,7 +243,7 @@ export function SettingsDialog() {
               </p>
             )}
           </div>
-          <button type="submit" className="vs-btn vs-btn-ghost mt-6" disabled={!goal}>
+          <button type="submit" className="vs-btn vs-btn-ghost vs-btn-sm mt-[1.85rem]" disabled={!goal}>
             Set goal
           </button>
         </form>

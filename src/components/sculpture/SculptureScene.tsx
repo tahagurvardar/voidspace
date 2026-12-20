@@ -145,7 +145,7 @@ function Sculpture({ profile, adaptive }: { profile: SculptureProfile; adaptive:
     L.spin += dt * 0.035;
     L.flow = damp(L.flow, 0.045 + pulse.intensity * 0.12, 3, dt);
     L.dim = damp(L.dim, releasing ? 0.55 : 0, releasing ? 4 : 1.2, dt);
-    g.rotation.set(0.55 + L.rotX, -0.5 + L.spin + L.rotY, 0.08);
+    g.rotation.set(0.32 + L.rotX, -0.28 + Math.sin(L.spin) * 0.35 + L.rotY, 0.12 + L.spin * 0.6);
 
     const pr = state.viewport.dpr;
     const ku = knotMat.current?.uniforms;
@@ -155,14 +155,14 @@ function Sculpture({ profile, adaptive }: { profile: SculptureProfile; adaptive:
       ku.uPulse!.value = pulse.intensity;
       ku.uPulseFront!.value = pulse.front;
       ku.uPixelRatio!.value = pr;
-      ku.uSize!.value = 15 * sizeScale;
+      ku.uSize!.value = 21 * sizeScale;
       ku.uDim!.value = L.dim;
     }
     for (const m of orbitMats.current) {
       if (!m) continue;
       m.uniforms.uTime!.value = t;
       m.uniforms.uPixelRatio!.value = pr;
-      m.uniforms.uSize!.value = 30 * sizeScale;
+      m.uniforms.uSize!.value = 34 * sizeScale;
     }
     const du = dustMat.current?.uniforms;
     if (du) {

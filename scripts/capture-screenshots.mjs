@@ -62,7 +62,7 @@ const SCENES = {
     { name: 'galaxy-list', go: async (page) => { await clickNav('galaxy')(page); await page.getByRole('button', { name: 'List', exact: true }).click(); } },
     { name: 'focus', go: clickNav('focus') },
     { name: 'insights', go: clickNav('insights') },
-    { name: 'explore', go: clickNav('explore') },
+    { name: 'explore', go: hash('explore') },
     { name: 'settings', go: async (page) => page.getByRole('button', { name: 'Settings', exact: true }).first().click() },
   ],
 };
@@ -81,6 +81,7 @@ try {
       isMobile: viewport.mobile,
       hasTouch: viewport.mobile,
       reducedMotion: 'no-preference',
+      locale: process.env.VOIDSPACE_SHOTS_LOCALE ?? 'en-US',
     });
     const page = await context.newPage();
     await page.goto(url.href);

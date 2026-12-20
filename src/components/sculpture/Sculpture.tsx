@@ -77,7 +77,7 @@ export function Sculpture({ className }: { className?: string }) {
   return (
     <div
       ref={setContainer}
-      className={cn('relative', className)}
+      className={cn(className ?? 'relative')}
       data-testid="core-anchor"
       data-render-mode={mode}
       data-quality={profile.tier}

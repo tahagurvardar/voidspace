@@ -55,9 +55,9 @@ describe('Insights', () => {
     const user = userEvent.setup();
     render(<InsightsPanel onNavigate={() => {}} />);
     expect(await screen.findByTestId('insights-total')).toHaveTextContent('0m');
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Period' }), 'Last 30 days');
+    await user.click(screen.getByRole('radio', { name: '30 days' }));
     expect(screen.getByTestId('insights-total')).toHaveTextContent('30m');
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Period' }), 'Custom range');
+    await user.click(screen.getByRole('radio', { name: 'Custom' }));
     expect(screen.getByLabelText('From')).toBeInTheDocument();
     expect(screen.getByLabelText('To')).toBeInTheDocument();
   });

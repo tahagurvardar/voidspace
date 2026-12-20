@@ -85,7 +85,7 @@ export function layoutGalaxy(thoughts: readonly Thought[]): GalaxyLayout {
   for (const [id, list] of groups) radii.set(id, list.length ? clusterRadius(list.length) : 0);
   const centre = radii.get('none') ?? 0;
   const largest = Math.max(0, ...CLUSTER_ORDER.filter((c) => c !== 'none').map((c) => radii.get(c) ?? 0));
-  const ring = Math.max(170, centre + largest + 60, largest * 1.45 + 40);
+  const ring = Math.max(130, centre + largest + 50, largest * 1.35 + 30);
 
   const nodes: GalaxyNode[] = [];
   const clusters: GalaxyCluster[] = [];

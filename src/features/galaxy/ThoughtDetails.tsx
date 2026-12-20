@@ -70,7 +70,7 @@ export function ThoughtDetails({
   return (
     <article
       aria-labelledby={headingId}
-      className={cn('vs-glass flex max-h-full flex-col overflow-hidden', className)}
+      className={cn('vs-glass vs-glass-solid flex max-h-full flex-col overflow-hidden', className)}
       data-testid="selected-thought"
     >
       <header className="flex items-start justify-between gap-3 px-5 pt-4">
