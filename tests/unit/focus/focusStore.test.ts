@@ -108,6 +108,45 @@ describe('focus store', () => {
     expect(await first.records()).toEqual([expect.objectContaining({ status: 'interrupted', actualFocusedSeconds: 360 })]);
   });
 
+  // Ported from PR #1 (snapshot-write warning) onto the IndexedDB v2 canonical timer.
+  it.each(['start', 'heartbeat'] as const)('reports a timer write failure on %s once until storage recovers', async (failurePoint) => {
+    let now = Date.UTC(2026, 9, 15, 10, 0, 0);
+    let failing = false;
+    const onError = vi.fn();
+    const real = createFocusPersistence(() => db);
+    const persistence: typeof real = {
+      ...real,
+      mutate: (...args) => (failing ? Promise.reject(new Error('Disk full')) : real.mutate(...args)),
+    };
+    const store = createFocusStore(defaultFocusDeps({ now: () => now, createSessionId: () => 's1', persistence, onError }));
+    await store.getState().hydrate(25);
+    if (failurePoint === 'start') failing = true;
+    await store.getState().start();
+    if (failurePoint === 'heartbeat') {
+      expect(onError).not.toHaveBeenCalled();
+      failing = true;
+      now += MIN;
+      await store.getState().heartbeat();
+    }
+    expect(onError).toHaveBeenCalledTimes(1);
+    expect(onError).toHaveBeenCalledWith('Disk full');
+
+    // A persistent failure does not raise a new warning on every heartbeat or command.
+    now += MIN;
+    await store.getState().heartbeat();
+    await store.getState().pause();
+    expect(onError).toHaveBeenCalledTimes(1);
+    // No optimistic transition: the last committed timer stays visible.
+    expect(store.getState().timer.status).toBe(failurePoint === 'start' ? 'idle' : 'running');
+
+    failing = false;
+    await store.getState().pause();
+    expect(store.getState().timer.status).toBe(failurePoint === 'start' ? 'idle' : 'paused');
+    failing = true;
+    await store.getState().reset();
+    expect(onError).toHaveBeenCalledTimes(2);
+  });
+
   it('a failed terminal write keeps the running timer intact, reports failure and retries', async () => {
     const t = setup();
     await t.store.getState().hydrate(5);

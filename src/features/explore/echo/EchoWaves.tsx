@@ -86,7 +86,7 @@ export function EchoWaves() {
 
       const alive = !field.isIdle;
       if (alive !== hasWaves) setHasWaves(alive);
-      // Sleep when nothing is moving.
+      // A stationary cursor needs no animation; focus, blur and arrow keys wake the loop.
       return alive;
     },
   });

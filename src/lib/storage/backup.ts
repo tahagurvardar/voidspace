@@ -163,7 +163,12 @@ export async function parseBackupFile(file: Pick<File, 'size' | 'text'>): Promis
 }
 
 function sameThought(a: Thought, b: Thought): boolean {
-  return a.content === b.content && a.category === b.category && a.updatedAt === b.updatedAt;
+  return (
+    a.content === b.content &&
+    a.category === b.category &&
+    a.createdAt === b.createdAt &&
+    a.updatedAt === b.updatedAt
+  );
 }
 
 function sameSession(a: FocusSession, b: FocusSession): boolean {

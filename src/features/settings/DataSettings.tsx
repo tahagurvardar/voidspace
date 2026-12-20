@@ -92,6 +92,7 @@ export function DataSettings() {
   };
 
   const onFile = async (file: File | undefined) => {
+    if (busy) return;
     setPlan(null);
     setImportError(null);
     if (!file) return;
@@ -107,7 +108,7 @@ export function DataSettings() {
   };
 
   const doImport = async () => {
-    if (!plan) return;
+    if (!plan || busy) return;
     setBusy(true);
     try {
       const result = await applyImport(plan.backup, { strategy, includePreferences: includePrefs, expectedGeneration: plan.generation });
@@ -129,6 +130,7 @@ export function DataSettings() {
   };
 
   const doDelete = async () => {
+    if (busy) return;
     setBusy(true);
     try {
       await deleteAllData();
@@ -196,8 +198,10 @@ export function DataSettings() {
             ref={fileRef}
             id={fileId}
             type="file"
-            accept="application/json,.json"
             disabled={busy}
+            aria-invalid={!!importError}
+            aria-describedby={importError ? `${fileId}-error` : undefined}
+            accept="application/json,.json"
             className="sr-only"
             onChange={(e) => void onFile(e.target.files?.[0])}
           />
@@ -205,7 +209,7 @@ export function DataSettings() {
       </div>
 
       {importError && (
-        <p role="alert" className="text-sm text-danger">
+        <p id={`${fileId}-error`} role="alert" className="text-sm text-danger">
           {importError}
         </p>
       )}
@@ -259,6 +263,7 @@ export function DataSettings() {
             <button
               type="button"
               className="vs-btn vs-btn-ghost"
+              disabled={busy}
               onClick={() => {
                 setPlan(null);
                 if (fileRef.current) fileRef.current.value = '';
@@ -275,7 +280,7 @@ export function DataSettings() {
 
       <div className="border-t border-line pt-5">
         {!deleteOpen ? (
-          <button type="button" className="vs-btn vs-btn-danger" onClick={() => setDeleteOpen(true)}>
+          <button type="button" className="vs-btn vs-btn-danger" onClick={() => setDeleteOpen(true)} disabled={busy}>
             <Trash2 size={15} aria-hidden="true" />
             Delete all data…
           </button>

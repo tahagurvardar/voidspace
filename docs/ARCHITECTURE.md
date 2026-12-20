@@ -47,11 +47,11 @@ src/
 tests/  unit/  integration/  e2e/  setup.ts  helpers.ts
 ```
 
-Deviation from the suggested structure: `src/hooks` was added for cross-feature hooks; `focusInstance.ts` lives in the focus feature because it wires the timer to app-level effects.
+`src/hooks` contains cross-feature hooks; `focusInstance.ts` wires the timer to app-level effects.
 
 ## Key decisions
 
-1. **Single route, client shell.** `page.tsx` is a Server Component rendering `AppShell` (a client boundary). The page is statically prerendered: the start screen, headline, cards and CSS orb are in the HTML. All browser-dependent work (IndexedDB, WebGL, audio, hash) runs in effects, so server and client markup match (no hydration errors). Mode is in zustand and mirrored to `location.hash`.
+1. **Single route, client shell.** `page.tsx` is a Server Component rendering `AppShell` (a client boundary). The page is statically prerendered: the start screen, headline, cards and CSS orb are in the HTML. All browser-dependent work (IndexedDB, WebGL, audio, hash) runs in effects, to keep server and initial client markup consistent. Mode is in zustand and mirrored to `location.hash`.
 
 2. **One Living Core, never remounted.** `LivingCoreLayer` mounts one fixed, `pointer-events: none` R3F canvas for the whole session. A single `CoreAnchor` element stays mounted across modes (only its size/position change); the scene reads the anchor's bounding rect every frame and damps toward it, so the orb glides between layouts. The scene reads mode, signals and pointer from a **vanilla zustand store** (`coreStore.getState()` inside `useFrame`), so animation never causes React renders. Rendering is scissor-clipped to the `<main>` region so the orb never paints over header or nav while content scrolls. Orthographic camera: 1 world unit = 1 CSS pixel.
 
@@ -67,7 +67,7 @@ Deviation from the suggested structure: `src/hooks` was added for cross-feature 
 
 7. **Explore engines are pure, renderers are thin.** `OrbitSimulation` (typed arrays, no allocation per step, clamped dt, speed cap, soft walls, deterministic seed) and `EchoField` (bounded wave list, analytic circle intersections) are unit tested. `useCanvasLoop` owns DPR sizing, one rate-limited rAF chain, immediate cancellation when hidden, idle sleep, and cleanup. Explore uses Canvas 2D, so it works without WebGL.
 
-8. **Accessibility.** Native `<dialog>` for modals (focus containment, Esc, focus return). Headings receive focus after user navigation. Toggle groups use `aria-pressed`; Explore uses a real tablist with arrow keys; the constellation uses a roving tab index. Interactive canvases have `role="application"`, labels and keyboard alternatives. Live regions announce saves/releases/timer state changes (not every second). Reduced motion is honoured by the core, CSS animations and Motion (`MotionConfig`).
+8. **Accessibility.** Native `<dialog>` for modals (focus containment, Esc, focus return). Global single-key mode shortcuts can be disabled in Settings; the preference defaults to enabled for existing users. Headings receive focus after user navigation. Toggle groups use `aria-pressed`; Explore uses a real tablist with arrow keys; the constellation uses a roving tab index. Interactive canvases have `role="application"`, labels and keyboard alternatives. Live regions announce saves/releases/timer state changes (not every second). Reduced motion is honoured by the core, CSS animations and Motion (`MotionConfig`).
 
 9. **Sound.** Synthesised with Web Audio (no audio assets/licensing). `AudioContext` is created lazily on the first sound, which always follows a user action. Off by default.
 
@@ -75,6 +75,6 @@ Deviation from the suggested structure: `src/hooks` was added for cross-feature 
 
 ## Performance notes
 
-- Initial JS ≈ 272 KB gzipped across 10 chunks (measured from the production HTML): react-dom ≈ 70 KB, the app chunk with Dexie, Zod and icons ≈ 64 KB, Next/React runtime chunks ≈ 85 KB, the rest smaller. three.js/R3F (≈ 239 KB gz) is a separate lazy chunk, loaded only when WebGL is used. Settings (backup code) and Explore are lazy as well.
+- Initial production HTML references 10 JavaScript files: 279,654 bytes (about 273 KiB) when individually gzipped in the 2026-10-16 local measurement. This excludes dynamically requested chunks and is not a real-network or Lighthouse measurement. Three.js/R3F loads only when WebGL is used; Settings and Explore are lazy as well.
 - Core: one draw call each for orb, halo, two rings, two moons, dust points (10–28) and two effect meshes; DPR capped; adaptive DPR on Auto; scissor-clipped.
 - Orbit Lab: 3 fill-style changes per frame regardless of particle count; DPR capped at 1.5.

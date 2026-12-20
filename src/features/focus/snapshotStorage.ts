@@ -64,7 +64,11 @@ export function parseFocusSnapshot(raw: string | null): TimerState | null {
 }
 
 export function loadFocusSnapshot(): TimerState | null {
-  try { return parseFocusSnapshot(storage()?.getItem(FOCUS_SNAPSHOT_KEY) ?? null); } catch { return null; }
+  try {
+    return parseFocusSnapshot(storage()?.getItem(FOCUS_SNAPSHOT_KEY) ?? null);
+  } catch {
+    return null;
+  }
 }
 
 export function clearFocusSnapshot(): void {
