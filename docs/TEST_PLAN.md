@@ -27,29 +27,30 @@ Three layers. All tests are deterministic where feasible: pure modules take `now
 | Explore UI | `explore.test.tsx` | tablist + arrow keys; inactive experience unmounted; Orbit pointer lifecycle, mode, intensity, reset, keyboard; Echo emit/clear, sound off by default; **cleanup** (rAF cancelled, ResizeObserver disconnected, listeners removed); graceful message without canvas support |
 | App | `app.test.tsx` | start screen; navigation with hash + heading focus + `aria-current`; shortcuts (ignored in text fields); popstate restore; **static core without WebGL**; reduced-motion setting; settings dialog; sound toggle default off |
 
+Additional Phase 2 coverage: frame scheduling, missed deadlines, rate and DPR policy, 1,000-record preview limit and selection, and pagination/search over the entire collection.
+
 ## 3. End-to-end (`tests/e2e`, Playwright, production build)
 
-Projects: **desktop** (1280×800) and **mobile** (Pixel 7, touch), Microsoft Edge, SwiftShader WebGL. 18 scenarios × 2 projects:
+Projects: **desktop** (1280×800) and **mobile** (Pixel 7, touch), Microsoft Edge locally or Chromium in CI, SwiftShader WebGL. 19 scenarios × 2 projects:
 
 - start screen without console errors and **without scrolling**; mode switching + Back; keyboard-only operation (skip link, Tab, Enter, shortcuts, Esc); no horizontal overflow on any mode
 - saved thought survives reload and appears in archive (constellation + list), and the **selected note ends above the bottom navigation**; released thought never reaches IndexedDB; edit + delete
 - cross-tab timer, preferences and delete-all synchronization using two pages in a single browser context (reduced motion to avoid two concurrent GPU renderers)
 - timer: exact remaining time across start → pause → resume → **reload** (paused fake clock); completion after a clock jump with no intermediate ticks (background tab) recorded and shown in archive
 - Orbit Lab drag/repel/reset and Echo Waves taps/clear with no page errors
-- WebGL core draws a frame and the CSS orb fades out; **without WebGL** the static core is used and saving still works; reduced motion → still core
+- WebGL core draws a frame and the CSS orb fades out; **without WebGL** the static core is used and saving still works; reduced motion → still core; simulated visibility transitions suspend WebGL submissions and resume them
 - export file name/format/content; delete all; import preview and restore; invalid import rejected
 
 ## Running
 
 ```bash
-pnpm test          # unit + integration
-pnpm test:e2e      # builds, starts on :3210, runs both projects
+pnpm test --maxWorkers=1 # unit + integration, low-memory machine
+pnpm test:e2e --workers=1 # builds, starts on :3210, runs both projects
 ```
 
 ## Not automated (manual checks)
 
 - Audible output (Web Audio is only exercised for "off by default" and toggling).
 - Real GPU performance / frame rate; Firefox and Safari.
-- Cross-tab timer synchronisation (implemented via `storage` events; not covered by E2E).
 - Storage quota exhaustion in a real browser (mapping is unit tested).
 - Screen-reader output (structure and ARIA are tested; actual SR speech is not).

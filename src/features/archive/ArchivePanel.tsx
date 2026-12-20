@@ -16,6 +16,7 @@ import { ThoughtList } from '@/features/clear/ThoughtList';
 import { computeFocusStats } from '@/features/focus/stats';
 import { SessionList } from '@/features/focus/SessionList';
 import { Constellation } from './Constellation';
+import { constellationPreview, MAX_CONSTELLATION_NODES } from './constellationLayout';
 
 type View = 'constellation' | 'list';
 const VIEW_KEY = 'voidspace.archive.view';
@@ -128,9 +129,13 @@ export function ArchivePanel() {
     }
   };
 
-  const all = useMemo(() => (thoughts.status === 'ready' ? thoughts.data : []), [thoughts]);
+  const thoughtData = thoughts.status === 'ready' ? thoughts.data : null;
+  const all = useMemo(() => thoughtData ?? [], [thoughtData]);
   const filtered = useMemo(() => filterThoughts(all, query), [all, query]);
   const matches = useMemo(() => new Set(filtered.map((t) => t.id)), [filtered]);
+  const mapBase = useMemo(() => constellationPreview(all, filtered, null), [all, filtered]);
+  const pinnedId = selectedId && !mapBase.some((t) => t.id === selectedId) ? selectedId : null;
+  const mapThoughts = useMemo(() => pinnedId ? constellationPreview(all, filtered, pinnedId) : mapBase, [all, filtered, mapBase, pinnedId]);
   const selected = selectedId ? all.find((t) => t.id === selectedId) : undefined;
   const stats = sessions.status === 'ready' ? computeFocusStats(sessions.data) : null;
 
@@ -186,20 +191,26 @@ export function ArchivePanel() {
         {thoughts.status === 'ready' && all.length > 0 && view === 'constellation' && (
           <>
             <p className="text-xs text-ink-faint">
-              Each star is a saved thought; lines join thoughts of the same category in the order you wrote them.
+              {all.length > MAX_CONSTELLATION_NODES
+                ? `Showing ${mapThoughts.length} of ${query.trim() ? filtered.length : all.length} thoughts. Search all ${all.length} saved thoughts or switch to List to see more.`
+                : 'Each star is a saved thought; lines join thoughts of the same category in the order you wrote them.'}
               {query.trim() && ` ${filtered.length} of ${all.length} match.`}
             </p>
-            <Constellation thoughts={all} matches={matches} selectedId={selectedId} onSelect={setSelectedId} />
+            {mapThoughts.length ? (
+              <Constellation thoughts={mapThoughts} matches={matches} selectedId={selectedId} onSelect={setSelectedId} />
+            ) : (
+              <p className="text-sm text-ink-muted">No thoughts match that search.</p>
+            )}
             {selected ? (
               <SelectedThought key={selected.id} thought={selected} onDeleted={() => setSelectedId(null)} />
-            ) : (
+            ) : mapThoughts.length > 0 ? (
               <p className="text-sm text-ink-muted">Select a star to read the thought.</p>
-            )}
+            ) : null}
           </>
         )}
 
         {thoughts.status === 'ready' && all.length > 0 && view === 'list' && (
-          <ThoughtList thoughts={filtered} label="Archived thoughts" emptyMessage="No thoughts match that search." />
+          <ThoughtList key={query} thoughts={filtered} label="Archived thoughts" emptyMessage="No thoughts match that search." />
         )}
       </section>
 

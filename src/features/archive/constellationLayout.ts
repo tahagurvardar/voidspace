@@ -22,6 +22,28 @@ const MARGIN = 7;
 /** Preferred minimum distance between stars, in % of the field. */
 export const MIN_SPACING = 7;
 const TRIES = 24;
+/** DOM/render budget. Every record remains searchable in the archive or list. */
+export const MAX_CONSTELLATION_NODES = 160;
+
+/** Input must be newest-first, as returned by useThoughts. Preserve the small
+ * archive's dimmed-search behaviour; large archives show recent/search matches.
+ */
+export function constellationPreview(
+  all: readonly Thought[],
+  matches: readonly Thought[],
+  selectedId: string | null,
+): readonly Thought[] {
+  if (all.length <= MAX_CONSTELLATION_NODES) return all;
+  const visible = matches.slice(0, MAX_CONSTELLATION_NODES);
+  if (selectedId && !visible.some((t) => t.id === selectedId)) {
+    const selected = matches.find((t) => t.id === selectedId);
+    if (selected) {
+      if (visible.length === MAX_CONSTELLATION_NODES) visible.pop();
+      visible.push(selected);
+    }
+  }
+  return visible;
+}
 
 /** The i-th candidate position for an id. Depends only on the id. */
 function candidates(id: string): () => { x: number; y: number } {
@@ -69,10 +91,10 @@ export function layoutConstellation(thoughts: readonly Thought[]): {
   for (const t of chronological) {
     const next = candidates(t.id);
     let best = next();
-    let bestGap = nearest(best, placed);
-    for (let i = 1; i < TRIES && bestGap < MIN_SPACING; i++) {
+    let bestGap = nearestSquared(best, placed);
+    for (let i = 1; i < TRIES && bestGap < MIN_SPACING * MIN_SPACING; i++) {
       const c = next();
-      const gap = nearest(c, placed);
+      const gap = nearestSquared(c, placed);
       if (gap > bestGap) {
         best = c;
         bestGap = gap;
@@ -93,8 +115,14 @@ export function layoutConstellation(thoughts: readonly Thought[]): {
   return { nodes, edges };
 }
 
-function nearest(p: { x: number; y: number }, others: ReadonlyArray<{ x: number; y: number }>): number {
+function nearestSquared(p: { x: number; y: number }, others: ReadonlyArray<{ x: number; y: number }>): number {
   let min = Infinity;
-  for (const o of others) min = Math.min(min, Math.hypot(p.x - o.x, p.y - o.y));
+  // Comparing squared distances is equivalent, without a square root per pair.
+  for (const o of others) {
+    const dx = p.x - o.x;
+    const dy = p.y - o.y;
+    const distance = dx * dx + dy * dy;
+    if (distance < min) min = distance;
+  }
   return min;
 }

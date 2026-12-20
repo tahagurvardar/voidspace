@@ -25,14 +25,16 @@ export function ThoughtList({
 }) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<Thought | null>(null);
-  const [limit, setLimit] = useState(PAGE);
+  const [page, setPage] = useState(0);
   const toast = useAppStore((s) => s.toast);
 
   if (thoughts.length === 0) {
     return <p className="rounded-xl border border-dashed border-line px-4 py-6 text-center text-sm text-ink-muted">{emptyMessage}</p>;
   }
 
-  const visible = thoughts.slice(0, limit);
+  const pageCount = Math.ceil(thoughts.length / PAGE);
+  const currentPage = Math.min(page, pageCount - 1);
+  const visible = thoughts.slice(currentPage * PAGE, (currentPage + 1) * PAGE);
 
   return (
     <>
@@ -79,10 +81,18 @@ export function ThoughtList({
           );
         })}
       </ul>
-      {thoughts.length > limit && (
-        <button type="button" className="vs-btn vs-btn-quiet mt-2 self-center" onClick={() => setLimit((l) => l + PAGE)}>
-          Show {Math.min(PAGE, thoughts.length - limit)} more
-        </button>
+      {pageCount > 1 && (
+        <nav aria-label="Thought list pages" className="mt-2 flex items-center justify-between gap-2">
+          <button type="button" className="vs-btn vs-btn-quiet" disabled={currentPage === 0}
+            onClick={() => { setEditingId(null); setPage(currentPage - 1); }}>
+            Previous page
+          </button>
+          <span className="text-xs text-ink-muted" aria-live="polite">Page {currentPage + 1} of {pageCount}</span>
+          <button type="button" className="vs-btn vs-btn-quiet" disabled={currentPage === pageCount - 1}
+            onClick={() => { setEditingId(null); setPage(currentPage + 1); }}>
+            Next page
+          </button>
+        </nav>
       )}
       <ConfirmDialog
         open={!!pendingDelete}

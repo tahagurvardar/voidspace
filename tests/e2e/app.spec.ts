@@ -342,3 +342,37 @@ test.describe('data', () => {
     await expect(page.getByRole('alert').filter({ hasText: 'invalid data' })).toBeVisible();
   });
 });
+
+test.describe('rendering resource budgets', () => {
+  test('WebGL sleeps while hidden, resumes, and stops the obscured CSS animation', async ({ page }) => {
+    await page.addInitScript(() => {
+      const counts = { clears: 0 };
+      Object.defineProperty(window, '__perfTestCounts', { value: counts });
+      const proto = WebGL2RenderingContext.prototype;
+      const original = proto.clear;
+      proto.clear = function (mask: number) {
+        counts.clears++;
+        original.call(this, mask);
+      };
+    });
+    await page.goto('/');
+    const anchor = page.getByTestId('core-anchor');
+    await expect(anchor).toHaveAttribute('data-webgl-ready', 'true', { timeout: 20_000 });
+    await expect(page.getByTestId('core-fallback')).toHaveAttribute('data-animate', 'false');
+    const count = () => page.evaluate(() => (window as unknown as { __perfTestCounts: { clears: number } }).__perfTestCounts.clears);
+    const first = await count();
+    await expect.poll(count).toBeGreaterThan(first);
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    const hidden = await count();
+    await page.waitForTimeout(450);
+    expect(await count()).toBe(hidden);
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { configurable: true, value: false });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await expect.poll(count).toBeGreaterThan(hidden);
+  });
+});

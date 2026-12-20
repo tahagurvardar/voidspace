@@ -5,7 +5,7 @@
 - **Clear** — write a thought down, then either **save** it (it becomes a star in your archive) or **release** it (it dissolves and is never stored anywhere).
 - **Focus** — a reliable focus timer with 15/25/50-minute presets or a custom length (1–180 min). Sessions are recorded as *completed*, *canceled* or *interrupted*, and your totals are computed from those records.
 - **Explore** — two short creative breaks: **Orbit Lab** (pull or push a field of particles with your pointer or finger) and **Echo Waves** (tap to send ripples that light up where they cross, with optional sound).
-- **Archive** — your saved thoughts as an interactive constellation (with a plain list view), plus your full focus history.
+- **Archive** — your saved thoughts in an interactive constellation preview (up to 160 stars, with searchable paginated list access to every note), plus your full focus history.
 
 Everything is stored in your browser on your device. There is no account, no server-side storage and no analytics.
 

@@ -3,6 +3,8 @@
 import { useId, useRef, useState } from 'react';
 import { Eraser, Volume2, VolumeX } from 'lucide-react';
 import { soundEngine } from '@/lib/audio/soundEngine';
+import { usePreferencesStore } from '@/store/preferencesStore';
+import { canvasDpr, canvasFrameRate } from '@/lib/utils/frameBudget';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { useCanvasLoop } from '../useCanvasLoop';
 import { EchoField, WAVE_LIFETIME_S } from './EchoField';
@@ -29,10 +31,12 @@ export function EchoWaves() {
   const lastDragEmit = useRef(0);
   const dragging = useRef(false);
   const reducedMotion = useReducedMotion();
+  const quality = usePreferencesStore((s) => s.prefs.graphicsQuality);
   const hintId = useId();
 
   const { wake, supported } = useCanvasLoop(canvasRef, {
-    maxDpr: 2,
+    maxDpr: canvasDpr(quality, 2),
+    maxFps: canvasFrameRate(quality, reducedMotion),
     onResize: (w, h) => {
       size.current = { w, h };
     },
@@ -83,7 +87,7 @@ export function EchoWaves() {
       const alive = !field.isIdle;
       if (alive !== hasWaves) setHasWaves(alive);
       // Sleep when nothing is moving.
-      return alive || cursor.current !== null;
+      return alive;
     },
   });
 

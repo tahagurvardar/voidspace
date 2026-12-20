@@ -42,6 +42,20 @@ jobs:
       - run: pnpm exec playwright install --with-deps chromium
       - name: Production build and browser tests
         run: pnpm test:e2e --workers=1 --reporter=list,html
+      - name: Performance measurement smoke (CI software rendering, not hardware benchmark)
+        env:
+          VOIDSPACE_PERF_URL: http://localhost:3211
+          VOIDSPACE_PERF_LABEL: ci-software-smoke
+          VOIDSPACE_PERF_SAMPLE_MS: '1000'
+          VOIDSPACE_PERF_HEADLESS: '1'
+          VOIDSPACE_PERF_SWIFTSHADER: '1'
+          VOIDSPACE_PERF_OUT: test-results/performance-ci.json
+        run: |
+          pnpm start -p 3211 > /tmp/voidspace-performance-server.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          curl --fail --silent --retry 20 --retry-connrefused --retry-delay 1 http://localhost:3211/ > /dev/null
+          node scripts/benchmark-browser.mjs
       - name: Upload browser test evidence
         if: always()
         uses: actions/upload-artifact@v4

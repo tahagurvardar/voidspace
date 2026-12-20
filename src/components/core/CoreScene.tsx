@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { coreStore } from '@/store/coreStore';
 import type { GraphicsQuality } from '@/types';
+import { FrameBudget, coreFrameRate } from '@/lib/utils/frameBudget';
 import { SIGNAL_DURATION_S, coreTargets, damp, signalEnvelope } from './coreDynamics';
 import {
   atmosphereFragment,
@@ -44,7 +45,7 @@ function qualityProfile(q: GraphicsQuality): QualityProfile {
     case 'low':
       return { dpr: [1, 1], dust: 10, segments: 48 };
     default:
-      return { dpr: [1, Math.min(deviceDpr, 1.75)], dust: 20, segments: 72 };
+      return { dpr: [1, Math.min(deviceDpr, 1.25)], dust: 16, segments: 64 };
   }
 }
 
@@ -68,7 +69,7 @@ function makeDust(count: number): Float32Array {
 }
 
 function CoreSystem({ quality }: { quality: QualityProfile }) {
-  const { size, invalidate } = useThree();
+  const size = useThree((s) => s.size);
   const root = useRef<THREE.Group>(null);
   const tilt = useRef<THREE.Group>(null);
   const ringsSpin = useRef<THREE.Group>(null);
@@ -116,13 +117,8 @@ function CoreSystem({ quality }: { quality: QualityProfile }) {
     lastSignalSeq: -1,
   });
 
-  useEffect(() => {
-    // Signals arrive outside of React; make sure a frame is scheduled.
-    return coreStore.subscribe(() => invalidate());
-  }, [invalidate]);
-
   useFrame((state, rawDt) => {
-    const dt = Math.min(rawDt, 1 / 20);
+    const dt = Math.min(Math.max(rawDt, 0), 0.1);
     const s = coreStore.getState();
     const L = live.current;
     const g = root.current;
@@ -347,26 +343,82 @@ function CoreSystem({ quality }: { quality: QualityProfile }) {
   );
 }
 
-/** Lowers the pixel ratio if the device struggles (auto quality only). */
-function AdaptiveResolution({ enabled }: { enabled: boolean }) {
+/** Owns R3F's manual frame loop: the clock advances in seconds only when
+ * drawing. Hidden pages cancel the pending frame and never catch up on return.
+ * The device's measured delivery rate can reduce Auto resolution once.
+ */
+function CoreFrameDriver({ quality, onFailure }: { quality: GraphicsQuality; onFailure: (reason: string) => void }) {
+  const advance = useThree((s) => s.advance);
   const setDpr = useThree((s) => s.setDpr);
-  const stats = useRef({ frames: 0, time: 0, lowered: false });
-  useFrame((_, dt) => {
-    if (!enabled || stats.current.lowered) return;
-    const st = stats.current;
-    st.frames++;
-    st.time += dt;
-    if (st.frames === 120) {
-      const avg = st.time / st.frames;
-      // Consistently below ~40 FPS → render at 1× to save fill rate.
-      if (avg > 1 / 40) {
-        setDpr(1);
-        st.lowered = true;
+  const elapsed = useRef(0);
+  useEffect(() => {
+    const budget = new FrameBudget();
+    let raf: number | null = null;
+    let delivered = 0;
+    let sampledAt = 0;
+    let lastRate = 0;
+    let lowered = false;
+    const frame = (now: number) => {
+      raf = null;
+      if (document.hidden) return;
+      const { mode, focusRunning } = coreStore.getState();
+      const rate = coreFrameRate(quality, mode, focusRunning);
+      if (rate !== lastRate) {
+        lastRate = rate;
+        delivered = 0;
+        sampledAt = now;
       }
-      st.frames = 0;
-      st.time = 0;
-    }
-  });
+      const dt = budget.step(now, rate);
+      if (dt !== null) {
+        elapsed.current += dt;
+        try {
+          advance(elapsed.current, false);
+        } catch {
+          onFailure('render-failed');
+          return;
+        }
+        delivered++;
+      }
+      if (quality === 'auto' && !lowered && now - sampledAt >= 2500) {
+        const measured = delivered * 1000 / (now - sampledAt);
+        if (measured < rate * 0.75) {
+          setDpr(1);
+          lowered = true;
+        }
+        sampledAt = now;
+        delivered = 0;
+      }
+      raf = requestAnimationFrame(frame);
+    };
+    const visibility = () => {
+      if (raf !== null) cancelAnimationFrame(raf);
+      raf = null;
+      budget.reset();
+      lastRate = 0;
+      if (!document.hidden) raf = requestAnimationFrame(frame);
+    };
+    document.addEventListener('visibilitychange', visibility);
+    visibility();
+    return () => {
+      if (raf !== null) cancelAnimationFrame(raf);
+      document.removeEventListener('visibilitychange', visibility);
+    };
+  }, [advance, setDpr, quality, onFailure]);
+  return null;
+}
+
+function ContextLifecycle({ onFailure }: { onFailure: (reason: string) => void }) {
+  const gl = useThree((s) => s.gl);
+  useEffect(() => {
+    const canvas = gl.domElement;
+    const onLost = (event: Event) => {
+      event.preventDefault();
+      onFailure('context-lost');
+    };
+    canvas.addEventListener('webglcontextlost', onLost);
+    // A deliberate unmount also releases the context; do not treat it as a crash.
+    return () => canvas.removeEventListener('webglcontextlost', onLost);
+  }, [gl, onFailure]);
   return null;
 }
 
@@ -417,6 +469,7 @@ export default function CoreScene({ quality, onFailure }: CoreSceneProps) {
   return (
     <Canvas
       orthographic
+      frameloop="never"
       camera={{ position: [0, 0, 1000], near: 1, far: 4000, zoom: 1 }}
       dpr={profile.dpr}
       gl={{ antialias: true, alpha: true, powerPreference: 'default', failIfMajorPerformanceCaveat: false }}
@@ -425,17 +478,12 @@ export default function CoreScene({ quality, onFailure }: CoreSceneProps) {
       data-testid="core-canvas"
       onCreated={({ gl }) => {
         gl.setClearColor(0x000000, 0);
-        const canvas = gl.domElement;
-        const onLost = (e: Event) => {
-          e.preventDefault();
-          onFailure('context-lost');
-        };
-        canvas.addEventListener('webglcontextlost', onLost, { once: true });
       }}
     >
       <CoreSystem quality={profile} />
       <ClippedRender />
-      <AdaptiveResolution enabled={quality === 'auto'} />
+      <ContextLifecycle onFailure={onFailure} />
+      <CoreFrameDriver quality={quality} onFailure={onFailure} />
       <ReadySignal />
     </Canvas>
   );

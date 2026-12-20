@@ -112,3 +112,41 @@ describe('Archive', () => {
     expect(within(history).getByText('Canceled', { selector: 'span' })).toBeInTheDocument();
   });
 });
+
+describe('large archive rendering budget', () => {
+  it('limits rendered stars and still finds a previously excluded old note', async () => {
+    await db.thoughts.bulkAdd(Array.from({ length: 350 }, (_, i) => ({
+      id: `large-${i}`, content: i === 0 ? 'Unique ancient needle' : `Synthetic thought ${i}`,
+      category: 'idea' as const, createdAt: T + 100 + i, updatedAt: T + 100 + i,
+    })));
+    const user = userEvent.setup();
+    render(<ArchivePanel />);
+    const stars = await screen.findAllByTestId('constellation-node');
+    expect(stars.length).toBeLessThanOrEqual(160);
+    expect(screen.getByText(/160 of 353/)).toBeInTheDocument();
+    await user.type(screen.getByLabelText('Search the archive'), 'Unique ancient needle');
+    const result = await screen.findByRole('button', { name: /Unique ancient needle/ });
+    await user.click(result);
+    expect(screen.getByTestId('selected-thought')).toHaveTextContent('Unique ancient needle');
+    expect(await db.thoughts.count()).toBe(353);
+  });
+});
+
+it('keeps list rendering bounded while allowing older notes via pages and search', async () => {
+  await db.thoughts.bulkAdd(Array.from({ length: 65 }, (_, i) => ({
+    id: `page-${i}`, content: `Page thought ${i}`, category: null,
+    createdAt: T + 100 + i, updatedAt: T + 100 + i,
+  })));
+  const user = userEvent.setup();
+  render(<ArchivePanel />);
+  await user.click(await screen.findByRole('button', { name: /^List$/ }));
+  expect(await screen.findAllByTestId('thought-item')).toHaveLength(30);
+  await user.click(screen.getByRole('button', { name: 'Next page' }));
+  expect(screen.getAllByTestId('thought-item')).toHaveLength(30);
+  await user.click(screen.getByRole('button', { name: 'Next page' }));
+  expect(screen.getAllByTestId('thought-item')).toHaveLength(8);
+  expect(screen.getByText('First idea')).toBeVisible();
+  await user.type(screen.getByLabelText('Search the archive'), 'Page thought 64');
+  expect(await screen.findByText('Page thought 64')).toBeVisible();
+  expect(screen.getAllByTestId('thought-item')).toHaveLength(1);
+});

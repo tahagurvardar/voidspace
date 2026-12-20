@@ -1,5 +1,6 @@
 'use client';
 
+import { FrameBudget } from '@/lib/utils/frameBudget';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 export interface CanvasFrame {
@@ -17,6 +18,8 @@ export interface CanvasLoopOptions {
   onResize?: (width: number, height: number) => void;
   /** Cap the backing-store resolution to keep fill-rate in check. */
   maxDpr?: number;
+  /** Limit expensive drawing while preserving elapsed simulation time. */
+  maxFps?: number;
 }
 
 /**
@@ -47,16 +50,21 @@ export function useCanvasLoop(canvasRef: React.RefObject<HTMLCanvasElement | nul
     }
     const context = ctx;
     let raf = 0;
-    let last = 0;
+    const budget = new FrameBudget();
     let width = 0;
     let height = 0;
+    let appliedDpr = 0;
     let disposed = false;
 
     const resize = () => {
       const rect = canvas.getBoundingClientRect();
       const dpr = Math.min(window.devicePixelRatio || 1, optsRef.current.maxDpr ?? 2);
-      width = Math.max(1, Math.round(rect.width));
-      height = Math.max(1, Math.round(rect.height));
+      const nextWidth = Math.max(1, Math.round(rect.width));
+      const nextHeight = Math.max(1, Math.round(rect.height));
+      if (width === nextWidth && height === nextHeight && appliedDpr === dpr) return;
+      width = nextWidth;
+      height = nextHeight;
+      appliedDpr = dpr;
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
       context.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -66,12 +74,13 @@ export function useCanvasLoop(canvasRef: React.RefObject<HTMLCanvasElement | nul
 
     const frame = (t: number) => {
       raf = 0;
-      if (disposed) return;
-      const dt = last ? Math.min((t - last) / 1000, 0.1) : 1 / 60;
-      last = t;
-      const keepGoing = optsRef.current.onFrame({ ctx: context, dt, width, height });
-      if (keepGoing === false || document.hidden) {
-        last = 0;
+      if (disposed || document.hidden) {
+        budget.reset();
+        return;
+      }
+      const dt = budget.step(t, optsRef.current.maxFps ?? 60);
+      if (dt !== null && optsRef.current.onFrame({ ctx: context, dt, width, height }) === false) {
+        budget.reset();
         return;
       }
       raf = requestAnimationFrame(frame);
@@ -86,7 +95,13 @@ export function useCanvasLoop(canvasRef: React.RefObject<HTMLCanvasElement | nul
     const ro = new ResizeObserver(resize);
     ro.observe(canvas);
     const onVisibility = () => {
-      if (!document.hidden) wake();
+      if (document.hidden) {
+        if (raf) cancelAnimationFrame(raf);
+        raf = 0;
+        budget.reset();
+      } else {
+        wake();
+      }
     };
     document.addEventListener('visibilitychange', onVisibility);
     resize();
@@ -99,7 +114,7 @@ export function useCanvasLoop(canvasRef: React.RefObject<HTMLCanvasElement | nul
       document.removeEventListener('visibilitychange', onVisibility);
       wakeRef.current = () => {};
     };
-  }, [canvasRef]);
+  }, [canvasRef, options.maxDpr]);
 
   const wake = useCallback(() => wakeRef.current(), []);
   return { wake, supported };

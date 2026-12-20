@@ -1,9 +1,9 @@
 'use client';
 
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { Pause, Play, RotateCcw, Check } from 'lucide-react';
 import { focusMinutesSchema, firstIssueMessage } from '@/lib/validation/schemas';
-import { formatClock, formatDuration } from '@/lib/utils/time';
+import { formatClock, formatDuration, startOfLocalDay } from '@/lib/utils/time';
 import { useAppStore } from '@/store/appStore';
 import { usePreferencesStore } from '@/store/preferencesStore';
 import { useFocusSessions } from '@/hooks/useLiveData';
@@ -58,7 +58,9 @@ export function FocusPanel() {
   const pct = progress(timer, now);
   const actions = focusStore.getState();
 
-  const stats = sessions.status === 'ready' ? computeFocusStats(sessions.data, now) : null;
+  const sessionData = sessions.status === 'ready' ? sessions.data : null;
+  const day = startOfLocalDay(now);
+  const stats = useMemo(() => sessionData ? computeFocusStats(sessionData, day) : null, [sessionData, day]);
 
   const applyCustom = () => {
     const parsed = focusMinutesSchema.safeParse(customValue);

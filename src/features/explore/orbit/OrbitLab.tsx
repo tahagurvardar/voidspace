@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Magnet, RotateCcw, Wind } from 'lucide-react';
 import { usePreferencesStore } from '@/store/preferencesStore';
+import { canvasDpr, canvasFrameRate } from '@/lib/utils/frameBudget';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { useCanvasLoop } from '../useCanvasLoop';
 import { OrbitSimulation, type FieldMode } from './OrbitSimulation';
@@ -22,6 +23,11 @@ export function particleBudget(quality: string, width: number): number {
 
 const BG = '#080c19';
 const KEY_STEP = 24;
+const COLOR_BINS: ReadonlyArray<readonly [string, number, number]> = [
+  ['rgba(110, 100, 220, 0.75)', 0, 120],
+  ['rgba(140, 160, 255, 0.85)', 120, 360],
+  ['rgba(236, 230, 255, 0.95)', 360, Infinity],
+];
 
 export function OrbitLab() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -64,7 +70,8 @@ export function OrbitLab() {
   }, [intensity]);
 
   const { supported } = useCanvasLoop(canvasRef, {
-    maxDpr: 1.5,
+    maxDpr: canvasDpr(quality, 1.5),
+    maxFps: canvasFrameRate(quality, reducedMotion),
     onResize: (w, h) => simRef.current?.resize(w, h),
     onFrame: ({ ctx, dt, width, height }) => {
       const sim = getSim();
@@ -86,12 +93,7 @@ export function OrbitLab() {
       ctx.globalCompositeOperation = 'lighter';
       const { pos, vel, count } = sim;
       // Three colour bins by speed → three fill-style changes per frame, not thousands.
-      const bins: Array<[string, number, number]> = [
-        ['rgba(110, 100, 220, 0.75)', 0, 120],
-        ['rgba(140, 160, 255, 0.85)', 120, 360],
-        ['rgba(236, 230, 255, 0.95)', 360, Infinity],
-      ];
-      for (const [color, lo, hi] of bins) {
+      for (const [color, lo, hi] of COLOR_BINS) {
         ctx.fillStyle = color;
         for (let i = 0; i < count; i++) {
           const sp = Math.abs(vel[i * 2]!) + Math.abs(vel[i * 2 + 1]!);

@@ -34,7 +34,7 @@ export function Constellation({ thoughts, matches, selectedId, onSelect }: Const
   const refs = useRef(new Map<string, HTMLButtonElement>());
   const [hoverId, setHoverId] = useState<string | null>(null);
 
-  const navigable = nodes.filter((n) => matches.has(n.id));
+  const navigable = useMemo(() => nodes.filter((n) => matches.has(n.id)), [nodes, matches]);
   const tabStop = (selectedId && matches.has(selectedId) ? selectedId : navigable[navigable.length - 1]?.id) ?? null;
   const selectedCategory = selectedId ? (byId.get(selectedId)?.category ?? null) : null;
   const dense = nodes.length > 80;

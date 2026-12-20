@@ -106,7 +106,7 @@ export function CoreAnchor({ className }: { className?: string }) {
           showFallback ? 'opacity-100' : 'pointer-events-none opacity-0',
         )}
       >
-        <CoreFallback mode={appMode} animate={!reducedMotion} />
+        <CoreFallback mode={appMode} animate={showFallback && !reducedMotion} />
       </div>
     </div>
   );

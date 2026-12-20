@@ -80,3 +80,13 @@ describe('constellation layout', () => {
     ]);
   });
 });
+
+it('large archive preview retains a selected old match without exceeding its rendering budget', async () => {
+  const { constellationPreview, MAX_CONSTELLATION_NODES } = await import('@/features/archive/constellationLayout');
+  const all = many(500).reverse();
+  const subset = constellationPreview(all, all, all[499]!.id);
+  expect(subset).toHaveLength(MAX_CONSTELLATION_NODES);
+  expect(subset.some((n) => n.id === all[499]!.id)).toBe(true);
+  expect(constellationPreview(all, [all[499]!], null)).toEqual([all[499]]);
+  expect(all).toHaveLength(500);
+});

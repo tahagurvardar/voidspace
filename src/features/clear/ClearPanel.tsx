@@ -208,6 +208,7 @@ export function ClearPanel() {
         )}
         {thoughts.status === 'ready' && (
           <ThoughtList
+            key={query}
             thoughts={list}
             label="Saved thoughts"
             emptyMessage={
