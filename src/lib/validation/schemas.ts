@@ -67,6 +67,10 @@ export const focusSessionSchema = z
     message: 'Focused time exceeds planned duration',
     path: ['actualFocusedSeconds'],
   })
+  .refine((s) => s.actualFocusedSeconds * 1000 <= s.endedAt - s.startedAt, {
+    message: 'Focused time exceeds elapsed wall-clock time',
+    path: ['actualFocusedSeconds'],
+  })
   .refine((s) => s.status !== 'completed' || s.actualFocusedSeconds === s.plannedDurationSeconds, {
     message: 'A completed session must cover its planned duration',
     path: ['status'],

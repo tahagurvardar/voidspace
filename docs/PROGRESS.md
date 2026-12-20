@@ -63,11 +63,11 @@ Verification after the pass: typecheck 0 errors; lint clean; **124/124** unit + 
 - Not verified on Firefox or Safari, or on real mobile hardware; E2E runs Chromium (Edge) only, with software WebGL.
 - No real-GPU frame-rate measurement or Lighthouse audit was run.
 - Sound output is not automatically tested (only defaults/toggles).
-- Cross-tab timer sync is implemented but not covered by tests.
+- Cross-tab timer and preference sync has dedicated transaction regressions and a two-page Chromium E2E scenario.
 - Background-tab completion chime may be delayed by browser timer throttling (record times are exact).
 - `THREE.Clock` deprecation warning is logged by the R3F runtime.
 - Zod v4 contributes noticeably to the initial bundle; `zod/mini` would shrink it (not done).
-- IndexedDB schema has a single version (v1); the migration path is documented but there is no real migration yet. Backup format has a migration registry with no entries yet.
+- IndexedDB schema v2 adds canonical timer persistence; the upgrade and legacy active-state migration are covered by tests. Backup format has a migration registry with no entries yet.
 - Dates use the browser locale (e.g. Turkish month names on a Turkish system) — intentional.
 - Echo Waves' "Wave sound" toggle is independent of the global sound switch (it is its own explicit opt-in).
 

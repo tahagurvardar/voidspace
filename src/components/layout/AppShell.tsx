@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
+import { liveQuery } from 'dexie';
+import { preferencesRepository } from '@/lib/storage/preferencesRepository';
 import { AnimatePresence, LazyMotion, MotionConfig } from 'motion/react';
 import * as m from 'motion/react-m';
 import type { AppMode } from '@/types';
@@ -78,9 +80,17 @@ export function AppShell() {
   // Boot: preferences + a storage availability check.
   useEffect(() => {
     void loadPrefs();
+    const subscription = liveQuery(() => preferencesRepository.read()).subscribe({
+      next: ({ prefs, generation }) => {
+        const current = usePreferencesStore.getState();
+        if (!current.loaded || current.generation !== generation || JSON.stringify(current.prefs) !== JSON.stringify(prefs)) void loadPrefs();
+      },
+      error: () => void loadPrefs(),
+    });
     getDb()
       .open()
       .catch((e: unknown) => setStorageProblem(toStorageError(e).message));
+    return () => subscription.unsubscribe();
   }, [loadPrefs]);
 
   const navigate = useCallback(

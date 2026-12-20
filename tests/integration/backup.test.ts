@@ -66,6 +66,11 @@ describe('parseBackup rejects invalid input', () => {
     ['an unsafe id', backupText({ thoughts: [thought('../../x', 'x')] }), /invalid data/],
     ['duplicate ids', backupText({ thoughts: [thought('a', 'x'), thought('a', 'y')] }), /duplicate/],
     [
+      'impossible elapsed focused time',
+      backupText({ focusSessions: [{ id: 's', plannedDurationSeconds: 1500, actualFocusedSeconds: 25, startedAt: T, endedAt: T + 1000, status: 'canceled' }] }),
+      /invalid data/,
+    ],
+    [
       'a fake completion',
       backupText({
         focusSessions: [

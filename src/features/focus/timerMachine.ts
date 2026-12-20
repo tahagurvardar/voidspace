@@ -82,7 +82,7 @@ export function elapsedMs(state: TimerState, now: number): number {
     case 'paused':
       return Math.min(state.accumulatedMs, plannedMs(state));
     case 'running':
-      return Math.min(state.accumulatedMs + Math.max(0, now - state.segmentStartedAt), plannedMs(state));
+      return Math.min(state.accumulatedMs + Math.max(0, Math.max(now, state.lastSeenAt) - state.segmentStartedAt), plannedMs(state));
   }
 }
 
@@ -138,7 +138,7 @@ function complete(state: RunningState): Transition {
 /** Advances time: completes a running session whose end has passed. */
 export function tick(state: TimerState, now: number): Transition {
   if (state.status !== 'running') return { state };
-  if (now >= endsAt(state)) return complete(state);
+  if (Math.max(now, state.lastSeenAt) >= endsAt(state)) return complete(state);
   return { state };
 }
 
@@ -146,6 +146,7 @@ export function pause(state: TimerState, now: number): Transition {
   const ticked = tick(state, now);
   if (ticked.state.status !== 'running') return ticked;
   const s = ticked.state;
+  now = Math.max(now, s.lastSeenAt);
   return {
     state: {
       status: 'paused',
@@ -161,6 +162,7 @@ export function pause(state: TimerState, now: number): Transition {
 
 export function resume(state: TimerState, now: number): Transition {
   if (state.status !== 'paused') return { state };
+  now = Math.max(now, state.pausedAt, state.lastSeenAt);
   return {
     state: {
       status: 'running',
@@ -186,6 +188,7 @@ export function reset(state: TimerState, now: number): Transition {
     // If the tick just completed it, the completion still has to be recorded.
     return { state: createIdle(s.plannedSeconds), record: ticked.record };
   }
+  now = Math.max(now, s.lastSeenAt);
   const focused = elapsedMs(s, now);
   const idle = createIdle(s.plannedSeconds);
   if (focused < MIN_RECORDED_CANCEL_MS) return { state: idle };
@@ -205,7 +208,7 @@ export function reset(state: TimerState, now: number): Transition {
 /** Records that the app is alive; used to tell a reload from an abandoned session. */
 export function heartbeat(state: TimerState, now: number): TimerState {
   if (state.status !== 'running' && state.status !== 'paused') return state;
-  return { ...state, lastSeenAt: Math.max(state.lastSeenAt, now) };
+  return now <= state.lastSeenAt ? state : { ...state, lastSeenAt: now };
 }
 
 /**
@@ -227,7 +230,7 @@ export function recoverTimer(saved: TimerState, now: number, graceMs: number = R
     case 'completed':
       return { state: saved, record: saved.session };
     case 'paused':
-      return { state: { ...saved, lastSeenAt: now } };
+      return { state: heartbeat(saved, now) };
     case 'running': {
       const gap = now - saved.lastSeenAt;
       if (gap <= graceMs) {

@@ -110,7 +110,7 @@ describe('preferences repository', () => {
   it('returns defaults when nothing is stored, then round-trips', async () => {
     const r = createPreferencesRepository(() => db);
     expect(await r.load()).toEqual(DEFAULT_PREFERENCES);
-    await r.save({ ...DEFAULT_PREFERENCES, soundEnabled: true, volume: 0.3 });
+    await r.patch({ soundEnabled: true, volume: 0.3 });
     expect(await r.load()).toMatchObject({ soundEnabled: true, volume: 0.3 });
   });
 

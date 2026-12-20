@@ -30,14 +30,14 @@ src/
   features/
     clear/              ClearPanel, ThoughtList, ThoughtEditForm, CategoryPicker, categories.ts
     focus/              timerMachine.ts (pure), focusStore.ts (store factory), focusInstance.ts (app wiring,
-                        runtime hook), snapshotStorage.ts, stats.ts, FocusPanel, SessionList
+                        runtime hook), snapshotStorage.ts (legacy migration), stats.ts, FocusPanel, SessionList
     explore/            ExplorePanel, useCanvasLoop, orbit/OrbitSimulation.ts (pure) + OrbitLab,
                         echo/EchoField.ts (pure) + EchoWaves
     archive/            ArchivePanel, Constellation, constellationLayout.ts (pure)
     settings/           SettingsDialog, DataSettings
   hooks/                useMediaQuery, useReducedMotion, useLiveData
   lib/
-    storage/            db.ts (Dexie schema), *Repository.ts, backup.ts, errors.ts
+    storage/            db.ts (Dexie schema), *Repository.ts, focusPersistence.ts, backup.ts, errors.ts
     audio/              soundEngine.ts (Web Audio synthesis)
     validation/         schemas.ts (Zod)
     utils/              id, hash (FNV-1a + mulberry32), time, cn
@@ -57,11 +57,11 @@ Deviation from the suggested structure: `src/hooks` was added for cross-feature 
 
 3. **Progressive enhancement & fallbacks.** The CSS orb (`CoreFallback`) is server-rendered and shown until the WebGL scene reports its first frame (`webglReady`), then fades out. `chooseCoreRenderMode` picks static when WebGL is missing, has failed (error boundary or `webglcontextlost`), reduced motion is active, or Graphics = Static. Three.js is only downloaded when WebGL will be used (`next/dynamic`, `ssr: false`). Quality profiles cap DPR (1–2) and particle count; Auto lowers DPR to 1 if the first 120 frames average under ~40 FPS.
 
-4. **Timer = pure state machine over timestamps.** `timerMachine.ts` has no React, no timers. States: `idle`, `running` (`segmentStartedAt`, `accumulatedMs`), `paused`, `completed`. Elapsed = accumulated + (now − segment start), clamped. Completion time is computed exactly (`endsAt`), so background throttling cannot skew records. Every transition is persisted to a localStorage snapshot; a heartbeat (`lastSeenAt`, every 5 s and on `pagehide`/`visibilitychange`) distinguishes a reload (≤ 2 min gap → continue) from an abandoned session (> 2 min → `interrupted`, credited to the last heartbeat). Records are written idempotently by session id (safe for retries, reload re-emission of an unsaved completion, and multiple tabs). Cross-tab: `storage` events mirror the snapshot. `focusStore.ts` is a factory with injected dependencies (clock, ids, persistence, effects) for deterministic tests; `focusInstance.ts` wires the real ones and a runtime hook (end-time timeout, 1 s safety tick, heartbeat, visibility, title).
+4. **Timer = pure state machine over timestamps.** `timerMachine.ts` derives elapsed time from timestamps, not interval counts. `focusPersistence.ts` is the canonical writer: an IndexedDB transaction reads the current timer, checks command revision and deletion generation, computes a pure transition and commits the timer and terminal session together. Heartbeats advance the persisted timestamp without invalidating user commands; stale commands cannot undo another tab's pause/reset or resurrect deleted data. Only a successfully committed new completion signals the chime. Reload recovery uses the 2-minute heartbeat grace policy; ordinary wall-clock rollback cannot erase time credited by the last heartbeat. Dexie live queries mirror committed changes across tabs. The former localStorage snapshot is read once during migration and removed after commit.
 
-5. **Repositories over Dexie.** UI never touches tables directly for writes. `thoughtsRepository` validates with Zod, `focusSessionsRepository` validates record invariants (e.g. *completed ⇒ actual = planned*), `preferencesRepository` normalises field by field. All failures are mapped by `toStorageError` to `quota` / `unavailable` / `validation` / `unknown` with specific messages. Reads use `useLiveQuery` (reactive, also across tabs) wrapped so errors become state instead of thrown render errors.
+5. **Repositories over Dexie.** UI never touches tables directly for writes. `thoughtsRepository` validates with Zod, `focusSessionsRepository` validates record invariants (e.g. *completed ⇒ actual = planned*), `preferencesRepository` normalises field by field and merges explicit patches inside a transaction. Stale pre-deletion preferences updates are rejected. All failures are mapped by `toStorageError` to `quota` / `unavailable` / `validation` / `unknown` with specific messages. Reads use `useLiveQuery` (reactive, also across tabs) wrapped so errors become state instead of thrown render errors.
 
-6. **Schema & backup versioning.** `db.ts` documents the rule: never edit a published `db.version(n)`; add `version(n+1).upgrade()`. Only v1 exists (this is the first release with this schema). Backups carry `formatVersion`; `parseBackup` refuses newer formats, runs registered migrations for older ones (none needed yet), then validates. Import is a dry-run plan followed by one atomic transaction.
+6. **Schema & backup versioning.** `db.ts` documents the rule: never edit a published `db.version(n)`; add `version(n+1).upgrade()`. Schema v2 adds the singleton `focusState` table without modifying v1 tables. The new timer and existing legacy snapshot are reconciled at boot inside a transaction. Backups carry `formatVersion`; `parseBackup` refuses newer formats, runs registered migrations for older ones (none needed yet), then validates. Import is a dry-run plan followed by one atomic transaction with a deletion-generation check. Both export and import share a 32 MiB UTF-8 / 50,000 items per collection limit; oversized backups are refused before reading or downloading.
 
 7a. **Constellation placement.** Stars are placed oldest-first; each tries up to 24 id-seeded candidate positions and keeps the first that is ≥ 7 % from already-placed stars (or the best one found). Positions never depend on note text, and adding newer notes never moves older ones; deleting a note can only shift newer stars that had collided with it.
 

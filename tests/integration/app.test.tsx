@@ -14,8 +14,8 @@ beforeEach(async () => {
   await freshDb();
   window.history.replaceState(null, '', '/');
   useAppStore.setState({ mode: 'home', settingsOpen: false, toasts: [] });
-  usePreferencesStore.setState({ prefs: { ...DEFAULT_PREFERENCES }, loaded: false });
-  focusStore.setState({ timer: createIdle(1500), hydrated: false });
+  usePreferencesStore.setState({ prefs: { ...DEFAULT_PREFERENCES }, loaded: false, generation: 0 });
+  focusStore.setState({ timer: createIdle(1500), row: null, hydrated: false });
 });
 
 describe('Application shell', () => {

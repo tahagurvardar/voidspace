@@ -54,7 +54,7 @@ E2E tests use the locally installed **Microsoft Edge** (`channel: 'msedge'`) so 
 
 ## Your data, privacy and its limits
 
-- Thoughts, focus sessions and settings are stored in **IndexedDB in this browser profile on this device**. The in-progress timer is mirrored to `localStorage` so it survives reloads.
+- Thoughts, focus sessions and settings are stored in **IndexedDB in this browser profile on this device**. The in-progress timer and history are committed atomically in IndexedDB. Existing v1 timer snapshots are migrated once; concurrent tabs observe committed updates.
 - **Browser storage is not a backup.** Clearing site data, private/incognito windows, some browser cleanup policies, or using another device or browser all mean starting empty. Use **Settings → Your data → Export backup** to keep a copy (a versioned JSON file).
 - **Import** validates the file strictly, shows what it will add or change, lets you choose how to resolve conflicts (keep newer / keep this device's / use the backup), and never deletes local data. Invalid files are rejected without changing anything.
 - **Delete all data** (type `DELETE` to confirm) permanently removes everything stored on this device, including a running timer.

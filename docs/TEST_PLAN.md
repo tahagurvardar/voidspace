@@ -7,7 +7,7 @@ Three layers. All tests are deterministic where feasible: pure modules take `now
 | Area | File | Covers |
 | --- | --- | --- |
 | Timer machine | `focus/timerMachine.test.ts` | start/pause/resume/reset; exact completion time incl. pauses; reset never completes; short cancels not recorded; reset after end records the completion; invalid transitions ignored; delayed/skipped ticks (background tabs); quick reload continues; completion during reload; abandoned → interrupted with partial credit; paused survives any gap; completion re-emitted after reload |
-| Focus store | `focus/focusStore.test.ts` | full session with mocked clock; cancel record; late single tick completes at exact end; snapshot on every transition; reload continuation; interrupted recovery; persistence failure reported |
+| Focus store | `focus/focusStore.test.ts` | full session with mocked clock; cancel record; late single tick completes at exact end; canonical DB row on every transition; reload continuation; interrupted recovery; failed terminal write rolls back and retry succeeds |
 | Statistics | `focus/stats.test.ts` | totals from records only; canceled/interrupted never count as completed; "today" boundary |
 | Orbit Lab engine | `explore/orbitSimulation.test.ts` | determinism; particle cap; attract vs repel; intensity; bounds & finiteness under huge dt; reset; resize |
 | Echo Waves engine | `explore/echoField.test.ts` | expansion/fade; expiry → idle; cap; clear; exact intersection points; no false intersections |
@@ -20,6 +20,7 @@ Three layers. All tests are deterministic where feasible: pure modules take `now
 | --- | --- | --- |
 | Storage | `storage.test.ts` | create/edit/delete; trimmed content; **survives DB close/reopen (reload)**; invalid content rejected without writing; missing-id edit; ordering; raw text stored verbatim; search; idempotent session records; invariant validation; preferences defaults/round trip/field-level normalisation; quota error mapping (incl. Dexie-wrapped) |
 | Backup | `backup.test.ts` | export → parse round trip; **rejects** non-JSON, other apps, newer formats, empty content, bad timestamps, unknown categories, unsafe ids, duplicates, fake completions; strips unknown fields; dry-run plan; keep-newer / replace / keep-existing; never deletes local data; preferences opt-in; delete-all incl. timer snapshot |
+| Phase 1 regressions | `phase1-timer-regressions.test.ts`, `phase1-data-regressions.test.ts` | stale heartbeat/commands, simultaneous start/completion, transactional rollback, v1 database + legacy snapshot migration, delete epoch, preference patch race, stale import preview, terminal record conflict, oversized UTF-8 input preflight and export round trip |
 | Clear UI | `clear.test.tsx` | save persists + list + core signal; Ctrl+Enter; **release never stores** (DB and localStorage); blank disabled; edit; delete only after confirm; search; HTML is rendered as text |
 | Focus UI | `focus.test.tsx` | presets; custom validation; start/pause/resume/reset with mocked clock and canceled record; confirm before discarding > 1 min; completion state and totals from the stored record |
 | Archive UI | `archive.test.tsx` | one star per stored note at its stable position; hover/focus preview and selected highlight; select → read → edit; delete with confirm; roving tab index + arrows; search dims and skips; list view; focus history from records |
@@ -28,10 +29,11 @@ Three layers. All tests are deterministic where feasible: pure modules take `now
 
 ## 3. End-to-end (`tests/e2e`, Playwright, production build)
 
-Projects: **desktop** (1280×800) and **mobile** (Pixel 7, touch), Microsoft Edge, SwiftShader WebGL. 17 scenarios × 2 projects:
+Projects: **desktop** (1280×800) and **mobile** (Pixel 7, touch), Microsoft Edge, SwiftShader WebGL. 18 scenarios × 2 projects:
 
 - start screen without console errors and **without scrolling**; mode switching + Back; keyboard-only operation (skip link, Tab, Enter, shortcuts, Esc); no horizontal overflow on any mode
 - saved thought survives reload and appears in archive (constellation + list), and the **selected note ends above the bottom navigation**; released thought never reaches IndexedDB; edit + delete
+- cross-tab timer, preferences and delete-all synchronization using two pages in a single browser context (reduced motion to avoid two concurrent GPU renderers)
 - timer: exact remaining time across start → pause → resume → **reload** (paused fake clock); completion after a clock jump with no intermediate ticks (background tab) recorded and shown in archive
 - Orbit Lab drag/repel/reset and Echo Waves taps/clear with no page errors
 - WebGL core draws a frame and the CSS orb fades out; **without WebGL** the static core is used and saving still works; reduced motion → still core

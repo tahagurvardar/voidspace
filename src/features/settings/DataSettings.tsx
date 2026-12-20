@@ -7,17 +7,13 @@ import {
   backupFileName,
   deleteAllData,
   exportBackup,
-  parseBackup,
+  parseBackupFile,
   planImport,
   type ConflictStrategy,
   type ImportPlan,
 } from '@/lib/storage/backup';
-import { preferencesRepository } from '@/lib/storage/preferencesRepository';
 import { useAppStore } from '@/store/appStore';
 import { usePreferencesStore } from '@/store/preferencesStore';
-import { focusStore } from '@/features/focus/focusInstance';
-import { createIdle } from '@/features/focus/timerMachine';
-import { DEFAULT_PREFERENCES } from '@/types';
 
 function formatBytes(n: number): string {
   if (n < 1024) return `${n} B`;
@@ -47,7 +43,7 @@ const STRATEGIES: Array<{ id: ConflictStrategy; label: string; help: string }> =
 
 export function DataSettings() {
   const toast = useAppStore((s) => s.toast);
-  const hydratePrefs = usePreferencesStore((s) => s.hydrate);
+  const reloadPrefs = usePreferencesStore((s) => s.load);
   const [estimate, setEstimate] = useState<{ usage: number; quota: number } | null>(null);
   const [persisted, setPersisted] = useState<boolean | null>(null);
   const [plan, setPlan] = useState<ImportPlan | null>(null);
@@ -75,7 +71,7 @@ export function DataSettings() {
     setBusy(true);
     try {
       const backup = await exportBackup();
-      const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+      const blob = new Blob([JSON.stringify(backup)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -101,8 +97,7 @@ export function DataSettings() {
     if (!file) return;
     setBusy(true);
     try {
-      const text = await file.text();
-      const backup = parseBackup(text);
+      const backup = await parseBackupFile(file);
       setPlan(await planImport(backup));
     } catch (e) {
       setImportError(e instanceof Error ? e.message : 'That file could not be read.');
@@ -115,8 +110,8 @@ export function DataSettings() {
     if (!plan) return;
     setBusy(true);
     try {
-      const result = await applyImport(plan.backup, { strategy, includePreferences: includePrefs });
-      if (result.preferencesApplied) hydratePrefs(await preferencesRepository.load());
+      const result = await applyImport(plan.backup, { strategy, includePreferences: includePrefs, expectedGeneration: plan.generation });
+      if (result.preferencesApplied) await reloadPrefs();
       toast(
         `Imported ${result.thoughtsWritten} thoughts and ${result.focusSessionsWritten} sessions${
           result.skipped ? `; ${result.skipped} unchanged or kept` : ''
@@ -137,8 +132,10 @@ export function DataSettings() {
     setBusy(true);
     try {
       await deleteAllData();
-      focusStore.setState({ timer: createIdle(DEFAULT_PREFERENCES.defaultFocusDuration * 60) });
-      hydratePrefs({ ...DEFAULT_PREFERENCES });
+      await reloadPrefs();
+      setPlan(null);
+      setImportError(null);
+      if (fileRef.current) fileRef.current.value = '';
       setDeleteOpen(false);
       setDeleteText('');
       toast('All VOIDSPACE data on this device was deleted.');
@@ -200,6 +197,7 @@ export function DataSettings() {
             id={fileId}
             type="file"
             accept="application/json,.json"
+            disabled={busy}
             className="sr-only"
             onChange={(e) => void onFile(e.target.files?.[0])}
           />

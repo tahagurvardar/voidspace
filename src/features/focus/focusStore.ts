@@ -1,120 +1,122 @@
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { FocusSession } from '@/types';
 import { createId } from '@/lib/utils/id';
+import { focusMinutesSchema } from '@/lib/validation/schemas';
+import type { FocusStateRecord } from '@/lib/storage/db';
+import { focusPersistence, type FocusPersistence } from '@/lib/storage/focusPersistence';
 import * as machine from './timerMachine';
 import type { TimerState, Transition } from './timerMachine';
-import { clearFocusSnapshot, loadFocusSnapshot, saveFocusSnapshot } from './snapshotStorage';
 
 export interface FocusStoreDeps {
   now: () => number;
   createSessionId: () => string;
-  /** Persist a finished session. Must be idempotent per session id. */
-  recordSession: (session: FocusSession) => Promise<void>;
-  /** Fired once when a session reaches its planned end. */
+  persistence: FocusPersistence;
   onComplete: (session: FocusSession) => void;
-  /** Fired when persisting a record fails. */
   onError: (message: string) => void;
-  loadSnapshot: () => TimerState | null;
-  saveSnapshot: (state: TimerState) => boolean;
-  clearSnapshot: () => void;
 }
 
 export interface FocusStoreState {
   timer: TimerState;
+  row: FocusStateRecord | null;
   hydrated: boolean;
-  hydrate: (defaultMinutes: number) => void;
-  start: () => void;
-  pause: () => void;
-  resume: () => void;
-  reset: () => void;
-  tick: () => void;
-  heartbeat: () => void;
-  dismiss: () => void;
-  setPlannedMinutes: (minutes: number) => void;
-  /** Adopt a state written by another tab. */
-  adopt: (state: TimerState | null) => void;
+  hydrate: (defaultMinutes: number) => Promise<void>;
+  start: () => Promise<void>;
+  pause: () => Promise<void>;
+  resume: () => Promise<void>;
+  reset: () => Promise<void>;
+  tick: () => Promise<void>;
+  heartbeat: () => Promise<void>;
+  dismiss: () => Promise<void>;
+  setPlannedMinutes: (minutes: number) => Promise<void>;
+  adopt: (row: FocusStateRecord) => void;
 }
 
 export type FocusStore = StoreApi<FocusStoreState>;
 
 export function createFocusStore(deps: FocusStoreDeps): FocusStore {
   return createStore<FocusStoreState>()((set, get) => {
-    const commit = (t: Transition, opts: { notify?: boolean } = {}) => {
-      const prev = get().timer;
-      set({ timer: t.state });
-      // Idle snapshots are kept too, so the chosen duration survives a reload.
-      deps.saveSnapshot(t.state);
-      if (t.record) {
-        const record = t.record;
-        deps.recordSession(record).catch((e: unknown) => {
-          deps.onError(e instanceof Error ? e.message : 'Could not save the focus session.');
-        });
-        if (
-          opts.notify !== false &&
-          record.status === 'completed' &&
-          prev.status === 'running' &&
-          t.state.status === 'completed'
-        ) {
-          deps.onComplete(record);
+    let initializing: Promise<void> | null = null;
+    let activeCommits = 0;
+    let reportedError: string | null = null;
+    const report = (e: unknown) => {
+      const message = e instanceof Error ? e.message : 'Could not save the focus timer.';
+      // Avoid a toast every five seconds during a persistent storage failure.
+      if (message !== reportedError) deps.onError(message);
+      reportedError = message;
+    };
+    const adopt = (row: FocusStateRecord) => {
+      const current = get().row;
+      if (!current || row.revision > current.revision) set({ row, timer: row.timer, hydrated: true });
+    };
+    const commit = async (transition: (state: TimerState) => Transition, background = false, heartbeat = false) => {
+      const expected = get().row;
+      if (!expected || (background && activeCommits)) return;
+      activeCommits++;
+      try {
+        const result = await deps.persistence.mutate(expected, transition, heartbeat);
+        adopt(result.row);
+        reportedError = null;
+        if (result.warning) deps.onError(result.warning);
+        if (result.stale && !background) {
+          deps.onError('The timer changed in another tab. Please try again.');
         }
+        if (result.record?.status === 'completed' && result.row.timer.status === 'completed') {
+          deps.onComplete(result.record);
+        }
+      } catch (e) {
+        // No optimistic transition: the previously committed timer stays visible.
+        report(e);
+      } finally {
+        activeCommits--;
       }
     };
 
     return {
       timer: machine.createIdle(25 * 60),
+      row: null,
       hydrated: false,
-
       hydrate: (defaultMinutes) => {
-        const saved = deps.loadSnapshot();
-        if (!saved) {
-          set({ timer: machine.createIdle(defaultMinutes * 60), hydrated: true });
-          return;
+        if (!initializing) {
+          initializing = (async () => {
+            try {
+              const { row, record, warning } = await deps.persistence.initialize(defaultMinutes, deps.now());
+              adopt(row);
+              reportedError = null;
+              if (warning) deps.onError(warning);
+              if (record?.status === 'completed') deps.onComplete(record);
+            } catch (e) {
+              report(e);
+            } finally {
+              initializing = null;
+            }
+          })();
         }
-        const recovered = machine.recoverTimer(saved, deps.now());
-        set({ timer: saved, hydrated: true });
-        // A session that finished during a quick reload still deserves its chime.
-        commit(recovered, { notify: saved.status === 'running' });
+        return initializing;
       },
 
-      start: () => commit(machine.start(get().timer, deps.now(), deps.createSessionId())),
-      pause: () => commit(machine.pause(get().timer, deps.now())),
-      resume: () => commit(machine.resume(get().timer, deps.now())),
-      reset: () => commit(machine.reset(get().timer, deps.now())),
-
-      tick: () => {
-        const t = machine.tick(get().timer, deps.now());
-        if (t.state !== get().timer) commit(t);
-      },
-
-      heartbeat: () => {
+      start: () => commit((s) => machine.start(s, deps.now(), deps.createSessionId())),
+      pause: () => commit((s) => machine.pause(s, deps.now())),
+      resume: () => commit((s) => machine.resume(s, deps.now())),
+      reset: () => commit((s) => machine.reset(s, deps.now())),
+      tick: async () => {
         const timer = get().timer;
-        if (timer.status !== 'running' && timer.status !== 'paused') return;
-        const next = machine.heartbeat(timer, deps.now());
-        set({ timer: next });
-        deps.saveSnapshot(next);
-      },
-
-      dismiss: () => {
-        const timer = get().timer;
-        if (timer.status !== 'completed') return;
-        commit({ state: machine.createIdle(timer.plannedSeconds) });
-      },
-
-      setPlannedMinutes: (minutes) => {
-        const timer = get().timer;
-        const next = machine.setPlannedSeconds(timer, Math.round(minutes * 60));
-        if (next !== timer) commit({ state: next });
-      },
-
-      adopt: (state) => {
-        if (!state) {
-          const planned = get().timer.plannedSeconds;
-          set({ timer: machine.createIdle(planned) });
-          return;
+        // No IndexedDB polling every second while the timer is far from completion.
+        if (timer.status === 'running' && Math.max(deps.now(), timer.lastSeenAt) >= machine.endsAt(timer)) {
+          await commit((s) => machine.tick(s, deps.now()), true);
         }
-        // Another tab already persisted any record; just mirror its state.
-        set({ timer: state });
       },
+      heartbeat: async () => {
+        if (get().timer.status === 'running') {
+          await commit((s) => ({ state: machine.heartbeat(s, deps.now()) }), true, true);
+        }
+      },
+      dismiss: () => commit((s) => ({ state: s.status === 'completed' ? machine.createIdle(s.plannedSeconds) : s })),
+      setPlannedMinutes: async (minutes) => {
+        const parsed = focusMinutesSchema.safeParse(minutes);
+        if (!parsed.success) return;
+        await commit((s) => ({ state: machine.setPlannedSeconds(s, parsed.data * 60) }));
+      },
+      adopt,
     };
   });
 }
@@ -122,11 +124,8 @@ export function createFocusStore(deps: FocusStoreDeps): FocusStore {
 export const defaultFocusDeps = (overrides: Partial<FocusStoreDeps> = {}): FocusStoreDeps => ({
   now: () => Date.now(),
   createSessionId: createId,
-  recordSession: async () => {},
+  persistence: focusPersistence,
   onComplete: () => {},
   onError: () => {},
-  loadSnapshot: loadFocusSnapshot,
-  saveSnapshot: saveFocusSnapshot,
-  clearSnapshot: clearFocusSnapshot,
   ...overrides,
 });

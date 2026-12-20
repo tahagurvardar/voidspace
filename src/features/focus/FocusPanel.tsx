@@ -4,6 +4,7 @@ import { useEffect, useId, useState } from 'react';
 import { Pause, Play, RotateCcw, Check } from 'lucide-react';
 import { focusMinutesSchema, firstIssueMessage } from '@/lib/validation/schemas';
 import { formatClock, formatDuration } from '@/lib/utils/time';
+import { useAppStore } from '@/store/appStore';
 import { usePreferencesStore } from '@/store/preferencesStore';
 import { useFocusSessions } from '@/hooks/useLiveData';
 import { ConfirmDialog } from '@/components/ui/Dialog';
@@ -36,6 +37,7 @@ const STATUS_LABEL = {
 export function FocusPanel() {
   const timer = useFocus((s) => s.timer);
   const hydrated = useFocus((s) => s.hydrated);
+  const commandRevision = useFocus((s) => s.row?.commandRevision);
   const prefs = usePreferencesStore((s) => s.prefs);
   const updatePrefs = usePreferencesStore((s) => s.update);
   const sessions = useFocusSessions();
@@ -43,7 +45,8 @@ export function FocusPanel() {
   const [customOpen, setCustomOpen] = useState(false);
   const [customValue, setCustomValue] = useState('');
   const [customError, setCustomError] = useState<string | null>(null);
-  const [confirmReset, setConfirmReset] = useState(false);
+  const [confirmResetRevision, setConfirmResetRevision] = useState<number | null>(null);
+  const confirmReset = confirmResetRevision !== null && confirmResetRevision === commandRevision;
   const groupId = useId();
   const customId = useId();
   const chimeId = useId();
@@ -69,7 +72,7 @@ export function FocusPanel() {
 
   const requestReset = () => {
     // Confirm before discarding more than a minute of focus.
-    if (elapsedMs(timer, Date.now()) > 60_000) setConfirmReset(true);
+    if (elapsedMs(timer, Date.now()) > 60_000) setConfirmResetRevision(commandRevision ?? null);
     else actions.reset();
   };
 
@@ -175,7 +178,7 @@ export function FocusPanel() {
           </div>
         )}
 
-        <fieldset className="flex flex-col items-center gap-3" disabled={!editable}>
+        <fieldset className="flex flex-col items-center gap-3" disabled={!editable || !hydrated}>
           <legend id={groupId} className="mx-auto mb-3 text-xs text-ink-muted">
             Session length
           </legend>
@@ -250,7 +253,9 @@ export function FocusPanel() {
             type="checkbox"
             className="size-4 accent-violet"
             checked={prefs.focusChime}
-            onChange={(e) => void updatePrefs({ focusChime: e.target.checked }).catch(() => {})}
+            onChange={(e) => void updatePrefs({ focusChime: e.target.checked }).catch((error: unknown) => {
+              useAppStore.getState().toast(error instanceof Error ? error.message : 'Could not save settings.', 'error');
+            })}
           />
           <label htmlFor={chimeId}>Play a chime when a session ends</label>
           {prefs.focusChime && !prefs.soundEnabled && <span className="text-xs text-ink-faint">(sound is off)</span>}
@@ -296,10 +301,10 @@ export function FocusPanel() {
         title="Reset this session?"
         description="The session ends now and is saved as canceled. Only the time you've already focused is recorded."
         confirmLabel="Reset session"
-        onCancel={() => setConfirmReset(false)}
+        onCancel={() => setConfirmResetRevision(null)}
         onConfirm={() => {
           actions.reset();
-          setConfirmReset(false);
+          setConfirmResetRevision(null);
         }}
       />
     </div>

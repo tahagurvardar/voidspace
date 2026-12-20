@@ -9,12 +9,13 @@ import {
 import { getDb, type VoidspaceDB } from './db';
 import { StorageError, guard } from './errors';
 import { normalizePreferences } from './preferencesRepository';
+import { idleFocusRecord } from './focusPersistence';
 import { clearFocusSnapshot } from '@/features/focus/snapshotStorage';
 
 export const BACKUP_APP_ID = 'voidspace';
 export const BACKUP_FORMAT_VERSION = 1;
 /** Hard cap on imported file size; protects against freezing the tab on huge input. */
-export const MAX_BACKUP_BYTES = 5 * 1024 * 1024;
+export const MAX_BACKUP_BYTES = 32 * 1024 * 1024;
 const MAX_ITEMS = 50_000;
 
 export interface BackupV1 {
@@ -58,6 +59,7 @@ export interface ImportPlan {
   thoughts: { new: number; conflicting: number; identical: number };
   focusSessions: { new: number; conflicting: number; identical: number };
   hasPreferences: boolean;
+  generation: number;
 }
 
 export interface ImportResult {
@@ -68,7 +70,7 @@ export interface ImportResult {
 }
 
 export async function exportBackup(db: VoidspaceDB = getDb(), now: Date = new Date()): Promise<BackupV1> {
-  return guard(() =>
+  const backup = await guard(() =>
     db.transaction('r', db.thoughts, db.focusSessions, db.preferences, async () => {
       const [thoughts, focusSessions, prefsRow] = await Promise.all([
         db.thoughts.orderBy('createdAt').toArray(),
@@ -83,6 +85,9 @@ export async function exportBackup(db: VoidspaceDB = getDb(), now: Date = new Da
       } satisfies BackupV1;
     }),
   );
+  // Refuse to produce a file that this version could not restore.
+  serializeBackup(backup);
+  return backup;
 }
 
 export function backupFileName(now: Date = new Date()): string {
@@ -95,9 +100,8 @@ export function backupFileName(now: Date = new Date()): string {
  * with a specific message; never writes anything.
  */
 export function parseBackup(text: string): BackupV1 {
-  if (text.length > MAX_BACKUP_BYTES) {
-    throw new StorageError('validation', 'This file is larger than 5 MB and cannot be a VOIDSPACE backup.');
-  }
+  assertBackupSize(text.length); // cheap lower bound before allocating a Blob
+  assertBackupSize(new Blob([text]).size);
   let raw: unknown;
   try {
     raw = JSON.parse(text);
@@ -139,6 +143,25 @@ export function parseBackup(text: string): BackupV1 {
   return parsed.data as BackupV1;
 }
 
+function assertBackupSize(bytes: number): void {
+  if (bytes > MAX_BACKUP_BYTES) {
+    throw new StorageError('validation', 'This backup is larger than 32 MiB. No data was changed.');
+  }
+}
+
+export function serializeBackup(backup: BackupV1): string {
+  const text = JSON.stringify(backup);
+  // Same schema, item limits and UTF-8 byte limit as import.
+  parseBackup(text);
+  return text;
+}
+
+/** Reject oversized files before allocating their decoded text. */
+export async function parseBackupFile(file: Pick<File, 'size' | 'text'>): Promise<BackupV1> {
+  assertBackupSize(file.size);
+  return parseBackup(await file.text());
+}
+
 function sameThought(a: Thought, b: Thought): boolean {
   return a.content === b.content && a.category === b.category && a.updatedAt === b.updatedAt;
 }
@@ -155,7 +178,8 @@ function sameSession(a: FocusSession, b: FocusSession): boolean {
 
 /** Dry run: tells the user what an import would do before anything is written. */
 export async function planImport(backup: BackupV1, db: VoidspaceDB = getDb()): Promise<ImportPlan> {
-  return guard(async () => {
+  return guard(() => db.transaction('r', db.thoughts, db.focusSessions, db.focusState, async () => {
+    const generation = (await db.focusState.get('focus'))?.generation ?? 0;
     const existingThoughts = await db.thoughts.bulkGet(backup.data.thoughts.map((t) => t.id));
     const existingSessions = await db.focusSessions.bulkGet(backup.data.focusSessions.map((s) => s.id));
     const thoughts = { new: 0, conflicting: 0, identical: 0 };
@@ -172,8 +196,8 @@ export async function planImport(backup: BackupV1, db: VoidspaceDB = getDb()): P
       else if (sameSession(e, s)) focusSessions.identical++;
       else focusSessions.conflicting++;
     });
-    return { backup, thoughts, focusSessions, hasPreferences: !!backup.data.preferences };
-  });
+    return { backup, thoughts, focusSessions, hasPreferences: !!backup.data.preferences, generation };
+  }));
 }
 
 function resolve<T extends { updatedAt?: number; endedAt?: number }>(
@@ -195,11 +219,15 @@ function resolve<T extends { updatedAt?: number; endedAt?: number }>(
  */
 export async function applyImport(
   backup: BackupV1,
-  options: { strategy: ConflictStrategy; includePreferences: boolean },
+  options: { strategy: ConflictStrategy; includePreferences: boolean; expectedGeneration?: number },
   db: VoidspaceDB = getDb(),
 ): Promise<ImportResult> {
   return guard(() =>
-    db.transaction('rw', db.thoughts, db.focusSessions, db.preferences, async () => {
+    db.transaction('rw', db.thoughts, db.focusSessions, db.preferences, db.focusState, async () => {
+      const generation = (await db.focusState.get('focus'))?.generation ?? 0;
+      if (options.expectedGeneration !== undefined && generation !== options.expectedGeneration) {
+        throw new StorageError('validation', 'Data was deleted after this preview. Select the backup again.');
+      }
       const existingThoughts = await db.thoughts.bulkGet(backup.data.thoughts.map((t) => t.id));
       const thoughtWrites = backup.data.thoughts.filter((t, i) => {
         const e = existingThoughts[i];
@@ -239,7 +267,8 @@ export async function applyImport(
 /** Permanently deletes every VOIDSPACE record on this device, including an in-progress timer. */
 export async function deleteAllData(db: VoidspaceDB = getDb()): Promise<void> {
   await guard(() =>
-    db.transaction('rw', db.thoughts, db.focusSessions, db.preferences, async () => {
+    db.transaction('rw', db.thoughts, db.focusSessions, db.preferences, db.focusState, async () => {
+      await db.focusState.put(idleFocusRecord(await db.focusState.get('focus')));
       await db.thoughts.clear();
       await db.focusSessions.clear();
       await db.preferences.clear();

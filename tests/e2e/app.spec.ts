@@ -148,13 +148,17 @@ test.describe('focus timer', () => {
     await page.clock.pauseAt(pageNow + 60_000);
     const remaining = page.getByTestId('focus-remaining');
     await page.getByRole('button', { name: '15 min' }).click();
+    await expect(page.getByTestId('focus-remaining')).toHaveText('15:00');
     await page.getByRole('button', { name: 'Start', exact: true }).click();
+    await expect(page.getByTestId('focus-status')).toContainText('Focusing');
     await page.clock.fastForward(65_000);
     await expect(remaining).toHaveText('13:55');
     await page.getByRole('button', { name: 'Pause' }).click();
+    await expect(page.getByTestId('focus-status')).toContainText('Paused');
     await page.clock.fastForward(120_000);
     await expect(remaining).toHaveText('13:55'); // paused time does not count
     await page.getByRole('button', { name: 'Resume' }).click();
+    await expect(page.getByTestId('focus-status')).toContainText('Focusing');
     await page.clock.fastForward(5_000);
     await expect(remaining).toHaveText('13:50');
     await page.reload();
@@ -168,7 +172,9 @@ test.describe('focus timer', () => {
     await page.clock.install();
     await page.goto('/#focus');
     await page.getByRole('button', { name: '15 min' }).click();
+    await expect(page.getByTestId('focus-remaining')).toHaveText('15:00');
     await page.getByRole('button', { name: 'Start', exact: true }).click();
+    await expect(page.getByTestId('focus-status')).toContainText('Focusing');
     // Jump the clock without running intermediate timers (like a suspended background tab).
     await page.clock.fastForward('15:01');
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
@@ -178,6 +184,36 @@ test.describe('focus timer', () => {
     await page.getByRole('button', { name: 'Done' }).click();
     await page.getByRole('button', { name: 'Archive' }).click();
     await expect(page.getByTestId('session-item').first()).toContainText('Completed');
+  });
+});
+
+test.describe('cross-tab data integrity', () => {
+  // Keep two-page concurrency tests light on 8 GB laptops and software-rendered CI.
+  test.use({ reducedMotion: 'reduce' });
+  test('two tabs mirror committed timer, preferences and deletion', async ({ page, context }) => {
+    await page.goto('/#focus');
+    const other = await context.newPage();
+    try {
+      await other.goto('/#focus');
+      await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeEnabled();
+      await expect(other.getByRole('button', { name: 'Start', exact: true })).toBeEnabled();
+      await page.getByRole('button', { name: 'Start', exact: true }).click();
+      await expect(other.getByTestId('focus-status')).toContainText('Focusing');
+      await other.getByRole('button', { name: 'Pause' }).click();
+      await expect(page.getByTestId('focus-status')).toContainText('Paused');
+      await page.getByRole('button', { name: 'Sound effects' }).click();
+      await expect(other.getByRole('button', { name: 'Sound effects' })).toHaveAttribute('aria-pressed', 'true');
+      await other.getByRole('button', { name: 'Settings' }).click();
+      await other.getByRole('button', { name: 'Delete all data…' }).click();
+      await other.getByLabel('Type DELETE to confirm').fill('DELETE');
+      await other.getByRole('button', { name: 'Delete everything' }).click();
+      await expect(page.getByTestId('focus-status')).toHaveText('Ready');
+      await expect(page.getByRole('button', { name: 'Sound effects' })).toHaveAttribute('aria-pressed', 'false');
+      await page.reload();
+      await expect(page.getByTestId('focus-status')).toHaveText('Ready');
+      await expect(page.getByTestId('focus-remaining')).toHaveText('25:00');
+      await expect(page.getByTestId('stat-count')).toHaveText('0');
+    } finally { await other.close(); }
   });
 });
 

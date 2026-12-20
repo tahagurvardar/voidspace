@@ -2,20 +2,18 @@
 
 import { useEffect } from 'react';
 import { useStore } from 'zustand';
-import { focusSessionsRepository } from '@/lib/storage/focusSessionsRepository';
+import { focusPersistence } from '@/lib/storage/focusPersistence';
 import { soundEngine } from '@/lib/audio/soundEngine';
 import { coreStore, emitCoreSignal } from '@/store/coreStore';
 import { useAppStore } from '@/store/appStore';
 import { usePreferencesStore } from '@/store/preferencesStore';
 import { formatClock } from '@/lib/utils/time';
 import { createFocusStore, defaultFocusDeps, type FocusStoreState } from './focusStore';
-import { FOCUS_SNAPSHOT_KEY, parseFocusSnapshot } from './snapshotStorage';
 import { endsAt, remainingMs } from './timerMachine';
 
 /** The app-wide focus timer. It lives outside React so it keeps running in any mode. */
 export const focusStore = createFocusStore(
   defaultFocusDeps({
-    recordSession: (s) => focusSessionsRepository.record(s),
     onComplete: () => {
       emitCoreSignal('complete');
       const { prefs } = usePreferencesStore.getState();
@@ -47,10 +45,12 @@ export function useFocusRuntime(): void {
     focusStore.getState().hydrate(usePreferencesStore.getState().prefs.defaultFocusDuration);
   }, [prefsLoaded]);
 
+  const endAt = timer.status === 'running' ? endsAt(timer) : null;
+
   // Completion detection: a timeout aimed at the exact end, plus a slow safety tick.
   useEffect(() => {
-    if (timer.status !== 'running') return;
-    const delay = Math.max(0, endsAt(timer) - Date.now());
+    if (endAt === null) return;
+    const delay = Math.max(0, endAt - Date.now());
     const end = window.setTimeout(() => focusStore.getState().tick(), delay + 20);
     const safety = window.setInterval(() => focusStore.getState().tick(), 1000);
     const beat = window.setInterval(() => focusStore.getState().heartbeat(), HEARTBEAT_MS);
@@ -59,13 +59,12 @@ export function useFocusRuntime(): void {
       window.clearInterval(safety);
       window.clearInterval(beat);
     };
-  }, [timer]);
+  }, [endAt]);
 
   // Background tabs: evaluate immediately on return, and record a heartbeat on hide.
   useEffect(() => {
     const onVisibility = () => {
-      focusStore.getState().tick();
-      focusStore.getState().heartbeat();
+      void focusStore.getState().tick().then(() => focusStore.getState().heartbeat());
     };
     const onPageHide = () => focusStore.getState().heartbeat();
     document.addEventListener('visibilitychange', onVisibility);
@@ -76,15 +75,14 @@ export function useFocusRuntime(): void {
     };
   }, []);
 
-  // Cross-tab sync: another tab started, paused or finished the timer.
+  // Dexie observes committed IndexedDB changes across tabs, not stale localStorage events.
   useEffect(() => {
-    const onStorage = (e: StorageEvent) => {
-      if (e.key !== FOCUS_SNAPSHOT_KEY) return;
-      focusStore.getState().adopt(parseFocusSnapshot(e.newValue));
-    };
-    window.addEventListener('storage', onStorage);
-    return () => window.removeEventListener('storage', onStorage);
-  }, []);
+    if (!hydrated) return;
+    return focusPersistence.subscribe(
+      (row) => focusStore.getState().adopt(row),
+      () => useAppStore.getState().toast('Timer synchronization failed. Reload to reconnect.', 'error'),
+    );
+  }, [hydrated]);
 
   // Let the core calm down while focusing.
   useEffect(() => {
