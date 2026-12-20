@@ -1,4 +1,4 @@
-import type { FocusSession } from '@/types';
+import { sessionKind, type FocusSession } from '@/types';
 import { startOfLocalDay } from '@/lib/utils/time';
 
 export interface FocusStats {
@@ -11,9 +11,11 @@ export interface FocusStats {
   totalFocusedSeconds: number;
   /** Completed focus seconds for sessions that ended today (local time). */
   todayCompletedSeconds: number;
+  /** All focused seconds (including partial sessions) that ended today; used for the daily goal. */
+  todayFocusedSeconds: number;
 }
 
-/** Derives statistics purely from stored session records. */
+/** Derives focus statistics purely from stored session records. Breaks are excluded. */
 export function computeFocusStats(sessions: readonly FocusSession[], now: number = Date.now()): FocusStats {
   const today = startOfLocalDay(now);
   const stats: FocusStats = {
@@ -23,9 +25,12 @@ export function computeFocusStats(sessions: readonly FocusSession[], now: number
     completedSeconds: 0,
     totalFocusedSeconds: 0,
     todayCompletedSeconds: 0,
+    todayFocusedSeconds: 0,
   };
   for (const s of sessions) {
+    if (sessionKind(s) !== 'focus') continue;
     stats.totalFocusedSeconds += s.actualFocusedSeconds;
+    if (s.endedAt >= today) stats.todayFocusedSeconds += s.actualFocusedSeconds;
     if (s.status === 'completed') {
       stats.completedCount++;
       stats.completedSeconds += s.actualFocusedSeconds;

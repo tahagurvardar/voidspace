@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Magnet, RotateCcw, Wind } from 'lucide-react';
 import { usePreferencesStore } from '@/store/preferencesStore';
-import { canvasDpr, canvasFrameRate } from '@/lib/utils/frameBudget';
+import { canvasDpr, canvasFrameRate } from '@/lib/graphics/quality';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { useCanvasLoop } from '../useCanvasLoop';
 import { OrbitSimulation, type FieldMode } from './OrbitSimulation';
@@ -11,17 +11,19 @@ import { OrbitSimulation, type FieldMode } from './OrbitSimulation';
 export function particleBudget(quality: string, width: number): number {
   const small = width < 640;
   switch (quality) {
-    case 'high':
+    case 'cinematic':
       return small ? 900 : 1600;
-    case 'low':
-    case 'static':
+    case 'standard':
+      return small ? 700 : 1250;
+    case 'lite':
+    case 'reduced':
       return small ? 300 : 500;
     default:
       return small ? 550 : 1000;
   }
 }
 
-const BG = '#080c19';
+const BG = '#050811';
 const KEY_STEP = 24;
 const COLOR_BINS: ReadonlyArray<readonly [string, number, number]> = [
   ['rgba(110, 100, 220, 0.75)', 0, 120],

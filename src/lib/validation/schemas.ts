@@ -1,9 +1,14 @@
 import { z } from 'zod';
 import {
+  AMBIENT_CHANNELS,
+  FOCUS_KINDS,
   FOCUS_SESSION_STATUSES,
   GRAPHICS_QUALITIES,
+  LEGACY_GRAPHICS_QUALITY,
+  MAX_THOUGHT_LINKS,
   MOTION_PREFERENCES,
   THOUGHT_CATEGORIES,
+  type AmbientChannel,
 } from '@/types';
 
 export const THOUGHT_MAX_LENGTH = 2000;
@@ -43,10 +48,16 @@ export const thoughtSchema = z
     category: thoughtCategorySchema,
     createdAt: timestampSchema,
     updatedAt: timestampSchema,
+    favorite: z.boolean().optional(),
+    links: z.array(idSchema).max(MAX_THOUGHT_LINKS).optional(),
   })
   .refine((t) => t.updatedAt >= t.createdAt, {
     message: 'updatedAt must not be earlier than createdAt',
     path: ['updatedAt'],
+  })
+  .refine((t) => !t.links || (new Set(t.links).size === t.links.length && !t.links.includes(t.id)), {
+    message: 'Links must be unique and must not point to the thought itself',
+    path: ['links'],
   });
 
 export const focusSessionSchema = z
@@ -61,6 +72,7 @@ export const focusSessionSchema = z
     startedAt: timestampSchema,
     endedAt: timestampSchema,
     status: z.enum(FOCUS_SESSION_STATUSES),
+    kind: z.enum(FOCUS_KINDS).exclude(['focus']).optional(),
   })
   .refine((s) => s.endedAt >= s.startedAt, { message: 'endedAt precedes startedAt', path: ['endedAt'] })
   .refine((s) => s.actualFocusedSeconds <= s.plannedDurationSeconds, {
@@ -76,14 +88,33 @@ export const focusSessionSchema = z
     path: ['status'],
   });
 
+/** V2 values ('high' | 'low' | 'static') are accepted and migrated to their V3 tier. */
+export const graphicsQualitySchema = z.preprocess(
+  (v) => (typeof v === 'string' && v in LEGACY_GRAPHICS_QUALITY ? LEGACY_GRAPHICS_QUALITY[v] : v),
+  z.enum(GRAPHICS_QUALITIES),
+);
+
+const ambientChannelSchema = z.object({ enabled: z.boolean(), volume: z.number().min(0).max(1) });
+export const ambientMixSchema = z.object(
+  Object.fromEntries(AMBIENT_CHANNELS.map((c) => [c, ambientChannelSchema])) as Record<AmbientChannel, typeof ambientChannelSchema>,
+);
+
+export const DAILY_GOAL_MIN_MINUTES = 5;
+export const DAILY_GOAL_MAX_MINUTES = 720;
+export const BREAK_MAX_MINUTES = 90;
+
 export const preferencesSchema = z.object({
   soundEnabled: z.boolean(),
   modeShortcutsEnabled: z.boolean(),
   volume: z.number().min(0).max(1),
   motionPreference: z.enum(MOTION_PREFERENCES),
-  graphicsQuality: z.enum(GRAPHICS_QUALITIES),
+  graphicsQuality: graphicsQualitySchema,
   defaultFocusDuration: z.number().int().min(FOCUS_MIN_MINUTES).max(FOCUS_MAX_MINUTES),
   focusChime: z.boolean(),
+  dailyGoalMinutes: z.number().int().min(DAILY_GOAL_MIN_MINUTES).max(DAILY_GOAL_MAX_MINUTES),
+  shortBreakMinutes: z.number().int().min(1).max(BREAK_MAX_MINUTES),
+  longBreakMinutes: z.number().int().min(1).max(BREAK_MAX_MINUTES),
+  ambient: ambientMixSchema,
 });
 
 /** Partial preferences are accepted so older backups with fewer fields still import. */

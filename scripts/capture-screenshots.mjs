@@ -94,7 +94,8 @@ try {
       await page.waitForTimeout(2600); // transitions, lazy chunks and a few rendered frames
       const file = join(out, `${set}-${scene.name}-${viewport.name}.png`);
       await page.screenshot({ path: file });
-      console.log(file);
+      process.stdout.write(`${file}
+`);
     }
     await context.close();
   }

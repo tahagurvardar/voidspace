@@ -11,14 +11,14 @@ export interface Toast {
 interface AppState {
   mode: AppMode;
   settingsOpen: boolean;
-  /** Thought id the Archive should select when it opens (e.g. after "View in archive"). */
-  archiveFocusId: string | null;
+  /** Thought id the Galaxy should select when it opens (e.g. after "View in galaxy"). */
+  galaxyFocusId: string | null;
   toasts: Toast[];
   setMode: (mode: AppMode) => void;
   openSettings: () => void;
   closeSettings: () => void;
-  showInArchive: (thoughtId: string) => void;
-  consumeArchiveFocus: () => string | null;
+  showInGalaxy: (thoughtId: string) => void;
+  consumeGalaxyFocus: () => string | null;
   toast: (message: string, tone?: ToastTone) => void;
   dismissToast: (id: number) => void;
 }
@@ -28,15 +28,15 @@ let toastId = 0;
 export const useAppStore = create<AppState>()((set, get) => ({
   mode: 'home',
   settingsOpen: false,
-  archiveFocusId: null,
+  galaxyFocusId: null,
   toasts: [],
   setMode: (mode) => set({ mode }),
   openSettings: () => set({ settingsOpen: true }),
   closeSettings: () => set({ settingsOpen: false }),
-  showInArchive: (thoughtId) => set({ archiveFocusId: thoughtId, mode: 'archive' }),
-  consumeArchiveFocus: () => {
-    const id = get().archiveFocusId;
-    if (id) set({ archiveFocusId: null });
+  showInGalaxy: (thoughtId) => set({ galaxyFocusId: thoughtId }),
+  consumeGalaxyFocus: () => {
+    const id = get().galaxyFocusId;
+    if (id) set({ galaxyFocusId: null });
     return id;
   },
   toast: (message, tone = 'info') => {

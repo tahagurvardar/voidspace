@@ -4,12 +4,12 @@ import { useId, useRef, useState } from 'react';
 import { Eraser, Volume2, VolumeX } from 'lucide-react';
 import { soundEngine } from '@/lib/audio/soundEngine';
 import { usePreferencesStore } from '@/store/preferencesStore';
-import { canvasDpr, canvasFrameRate } from '@/lib/utils/frameBudget';
+import { canvasDpr, canvasFrameRate } from '@/lib/graphics/quality';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { useCanvasLoop } from '../useCanvasLoop';
 import { EchoField, WAVE_LIFETIME_S } from './EchoField';
 
-const BG = '#080c19';
+const BG = '#050811';
 const DRAG_EMIT_MS = 140;
 const KEY_STEP = 32;
 

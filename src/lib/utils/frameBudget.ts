@@ -1,25 +1,3 @@
-import type { AppMode, GraphicsQuality } from '@/types';
-
-/** Explicit budgets keep decorative animations from monopolising low-end GPUs.
- * High remains available for users who prefer visual fluidity.
- */
-export function coreFrameRate(quality: GraphicsQuality, mode: AppMode, focusing: boolean): number {
-  if (quality === 'static') return 0;
-  const high = quality === 'high';
-  if (mode === 'focus' && focusing) return high ? 30 : 15;
-  if (mode === 'explore') return high ? 30 : 20;
-  return high ? 60 : quality === 'low' ? 24 : 30;
-}
-
-export function canvasFrameRate(quality: GraphicsQuality, reducedMotion: boolean): number {
-  if (reducedMotion) return 20;
-  return quality === 'high' ? 60 : quality === 'auto' ? 40 : 30;
-}
-
-export function canvasDpr(quality: GraphicsQuality, max: number): number {
-  return quality === 'high' ? max : quality === 'auto' ? Math.min(max, 1.25) : 1;
-}
-
 /** Deadline-based gate. No catch-up bursts after a stalled or hidden tab.
  * The tolerance compensates for browser refresh timestamp rounding.
  */

@@ -9,16 +9,16 @@ import { useAppStore } from '@/store/appStore';
 import { usePreferencesStore } from '@/store/preferencesStore';
 import { formatClock } from '@/lib/utils/time';
 import { createFocusStore, defaultFocusDeps, type FocusStoreState } from './focusStore';
-import { endsAt, remainingMs } from './timerMachine';
+import { endsAt, kindOf, remainingMs } from './timerMachine';
 
 /** The app-wide focus timer. It lives outside React so it keeps running in any mode. */
 export const focusStore = createFocusStore(
   defaultFocusDeps({
-    onComplete: () => {
+    onComplete: (session) => {
       emitCoreSignal('complete');
       const { prefs } = usePreferencesStore.getState();
       if (prefs.focusChime) soundEngine.play('complete');
-      useAppStore.getState().toast('Focus session complete.', 'success');
+      useAppStore.getState().toast(session.kind ? 'Break complete.' : 'Focus session complete.', 'success');
     },
     onError: (message) => useAppStore.getState().toast(message, 'error'),
   }),
@@ -99,7 +99,7 @@ export function useFocusRuntime(): void {
     }
     const update = () => {
       const t = focusStore.getState().timer;
-      const label = t.status === 'paused' ? 'Paused' : 'Focus';
+      const label = t.status === 'paused' ? 'Paused' : kindOf(t) === 'focus' ? 'Focus' : 'Break';
       document.title = `${formatClock(remainingMs(t, Date.now()))} · ${label} — ${base}`;
     };
     update();

@@ -1,22 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { FrameBudget, canvasDpr, canvasFrameRate, coreFrameRate } from '@/lib/utils/frameBudget';
+import { FrameBudget } from '@/lib/utils/frameBudget';
+import { canvasDpr, canvasFrameRate } from '@/lib/graphics/quality';
 
 describe('decorative render budgets', () => {
-  it('limits WebGL cadence when another animation or focus timer runs', () => {
-    expect(coreFrameRate('auto', 'home', false)).toBe(30);
-    expect(coreFrameRate('auto', 'explore', false)).toBe(20);
-    expect(coreFrameRate('auto', 'focus', true)).toBe(15);
-    expect(coreFrameRate('low', 'home', false)).toBe(24);
-    expect(coreFrameRate('high', 'home', false)).toBe(60);
-    expect(coreFrameRate('static', 'home', false)).toBe(0);
-  });
-  it('gives low, static and reduced-motion canvas effects a bounded workload', () => {
-    expect(canvasFrameRate('low', false)).toBe(30);
-    expect(canvasFrameRate('static', false)).toBe(30);
-    expect(canvasFrameRate('high', true)).toBe(20);
+  it('gives lite, reduced and reduced-motion canvas effects a bounded workload', () => {
+    expect(canvasFrameRate('lite', false)).toBe(30);
+    expect(canvasFrameRate('reduced', false)).toBe(20);
+    expect(canvasFrameRate('cinematic', true)).toBe(20);
+    expect(canvasFrameRate('auto', false)).toBe(40);
+    expect(canvasFrameRate('cinematic', false)).toBe(60);
     expect(canvasDpr('auto', 2)).toBe(1.25);
-    expect(canvasDpr('low', 2)).toBe(1);
-    expect(canvasDpr('high', 1.5)).toBe(1.5);
+    expect(canvasDpr('lite', 2)).toBe(1);
+    expect(canvasDpr('standard', 2)).toBe(1.5);
+    expect(canvasDpr('cinematic', 1.5)).toBe(1.5);
   });
   it.each([24, 30, 40, 60])('tracks %i FPS without refresh-rate or timer drift', (fps) => {
     const gate = new FrameBudget();

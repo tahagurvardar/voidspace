@@ -1,4 +1,4 @@
-import type { FocusSession } from '@/types';
+import type { FocusKind, FocusSession } from '@/types';
 
 /**
  * Focus timer state machine.
@@ -13,14 +13,21 @@ import type { FocusSession } from '@/types';
  *                     └──(time is up)──▶ completed (+ "completed" record) ──dismiss──▶ idle
  *
  * Recovery after reload: see `recoverTimer`.
+ *
+ * Breaks (V3) run through the same machine. `kind` is omitted for focus, so
+ * focus states and records keep exactly the V2 shape.
  */
+
+type BreakKind = Exclude<FocusKind, 'focus'>;
 
 export interface IdleState {
   status: 'idle';
   plannedSeconds: number;
+  kind?: BreakKind;
 }
 
 interface ActiveBase {
+  kind?: BreakKind;
   sessionId: string;
   plannedSeconds: number;
   /** When the session was first started. */
@@ -64,8 +71,17 @@ export const MIN_RECORDED_CANCEL_MS = 1000;
  */
 export const RECOVERY_GRACE_MS = 2 * 60 * 1000;
 
-export function createIdle(plannedSeconds: number): IdleState {
-  return { status: 'idle', plannedSeconds };
+export function kindOf(state: TimerState): FocusKind {
+  if (state.status === 'completed') return state.session.kind ?? 'focus';
+  return state.kind ?? 'focus';
+}
+
+function kindField(kind: FocusKind): { kind?: BreakKind } {
+  return kind === 'focus' ? {} : { kind };
+}
+
+export function createIdle(plannedSeconds: number, kind: FocusKind = 'focus'): IdleState {
+  return { status: 'idle', plannedSeconds, ...kindField(kind) };
 }
 
 export function plannedMs(state: TimerState): number {
@@ -102,9 +118,9 @@ export function endsAt(state: RunningState): number {
   return state.segmentStartedAt + (plannedMs(state) - state.accumulatedMs);
 }
 
-export function setPlannedSeconds(state: TimerState, plannedSeconds: number): TimerState {
+export function setPlannedSeconds(state: TimerState, plannedSeconds: number, kind: FocusKind = kindOf(state)): TimerState {
   if (state.status !== 'idle' && state.status !== 'completed') return state;
-  return createIdle(plannedSeconds);
+  return createIdle(plannedSeconds, kind);
 }
 
 export function start(state: TimerState, now: number, sessionId: string): Transition {
@@ -112,6 +128,7 @@ export function start(state: TimerState, now: number, sessionId: string): Transi
   return {
     state: {
       status: 'running',
+      ...kindField(kindOf(state)),
       sessionId,
       plannedSeconds: state.plannedSeconds,
       startedAt: now,
@@ -131,6 +148,7 @@ function complete(state: RunningState): Transition {
     startedAt: state.startedAt,
     endedAt: end,
     status: 'completed',
+    ...kindField(kindOf(state)),
   };
   return { state: { status: 'completed', plannedSeconds: state.plannedSeconds, session }, record: session };
 }
@@ -150,6 +168,7 @@ export function pause(state: TimerState, now: number): Transition {
   return {
     state: {
       status: 'paused',
+      ...kindField(kindOf(s)),
       sessionId: s.sessionId,
       plannedSeconds: s.plannedSeconds,
       startedAt: s.startedAt,
@@ -166,6 +185,7 @@ export function resume(state: TimerState, now: number): Transition {
   return {
     state: {
       status: 'running',
+      ...kindField(kindOf(state)),
       sessionId: state.sessionId,
       plannedSeconds: state.plannedSeconds,
       startedAt: state.startedAt,
@@ -186,11 +206,11 @@ export function reset(state: TimerState, now: number): Transition {
   if (s.status === 'idle') return { state: s };
   if (s.status === 'completed') {
     // If the tick just completed it, the completion still has to be recorded.
-    return { state: createIdle(s.plannedSeconds), record: ticked.record };
+    return { state: createIdle(s.plannedSeconds, kindOf(s)), record: ticked.record };
   }
   now = Math.max(now, s.lastSeenAt);
   const focused = elapsedMs(s, now);
-  const idle = createIdle(s.plannedSeconds);
+  const idle = createIdle(s.plannedSeconds, kindOf(s));
   if (focused < MIN_RECORDED_CANCEL_MS) return { state: idle };
   return {
     state: idle,
@@ -201,6 +221,7 @@ export function reset(state: TimerState, now: number): Transition {
       startedAt: s.startedAt,
       endedAt: now,
       status: 'canceled',
+      ...kindField(kindOf(s)),
     },
   };
 }
@@ -240,7 +261,7 @@ export function recoverTimer(saved: TimerState, now: number, graceMs: number = R
       if (saved.lastSeenAt >= endsAt(saved)) return complete(saved);
       const focused = elapsedMs(saved, saved.lastSeenAt);
       return {
-        state: createIdle(saved.plannedSeconds),
+        state: createIdle(saved.plannedSeconds, kindOf(saved)),
         record: {
           id: saved.sessionId,
           plannedDurationSeconds: saved.plannedSeconds,
@@ -248,6 +269,7 @@ export function recoverTimer(saved: TimerState, now: number, graceMs: number = R
           startedAt: saved.startedAt,
           endedAt: Math.max(saved.lastSeenAt, saved.startedAt),
           status: 'interrupted',
+          ...kindField(kindOf(saved)),
         },
       };
     }

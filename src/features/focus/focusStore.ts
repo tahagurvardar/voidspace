@@ -1,5 +1,5 @@
 import { createStore, type StoreApi } from 'zustand/vanilla';
-import type { FocusSession } from '@/types';
+import type { FocusKind, FocusSession } from '@/types';
 import { createId } from '@/lib/utils/id';
 import { focusMinutesSchema } from '@/lib/validation/schemas';
 import type { FocusStateRecord } from '@/lib/storage/db';
@@ -27,7 +27,7 @@ export interface FocusStoreState {
   tick: () => Promise<void>;
   heartbeat: () => Promise<void>;
   dismiss: () => Promise<void>;
-  setPlannedMinutes: (minutes: number) => Promise<void>;
+  setPlannedMinutes: (minutes: number, kind?: FocusKind) => Promise<void>;
   adopt: (row: FocusStateRecord) => void;
 }
 
@@ -111,10 +111,10 @@ export function createFocusStore(deps: FocusStoreDeps): FocusStore {
         }
       },
       dismiss: () => commit((s) => ({ state: s.status === 'completed' ? machine.createIdle(s.plannedSeconds) : s })),
-      setPlannedMinutes: async (minutes) => {
+      setPlannedMinutes: async (minutes, kind) => {
         const parsed = focusMinutesSchema.safeParse(minutes);
         if (!parsed.success) return;
-        await commit((s) => ({ state: machine.setPlannedSeconds(s, parsed.data * 60) }));
+        await commit((s) => ({ state: machine.setPlannedSeconds(s, parsed.data * 60, kind) }));
       },
       adopt,
     };

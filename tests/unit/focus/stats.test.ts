@@ -26,6 +26,7 @@ describe('computeFocusStats', () => {
       completedSeconds: 0,
       totalFocusedSeconds: 0,
       todayCompletedSeconds: 0,
+      todayFocusedSeconds: 0,
     });
   });
 
@@ -45,5 +46,7 @@ describe('computeFocusStats', () => {
     expect(stats.completedSeconds).toBe(4500);
     expect(stats.totalFocusedSeconds).toBe(5220);
     expect(stats.todayCompletedSeconds).toBe(1500);
+    // The daily goal counts partial focus too (default session endedAt is today).
+    expect(stats.todayFocusedSeconds).toBe(1500 + 600 + 120);
   });
 });

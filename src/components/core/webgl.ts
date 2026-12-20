@@ -1,3 +1,5 @@
+import type { GraphicsQuality } from '@/types';
+
 /**
  * Detects whether a usable WebGL context can be created. The probe context is
  * released immediately so it does not count against the browser's context limit.
@@ -17,16 +19,21 @@ export function detectWebGL(doc: Document | undefined = typeof document !== 'und
   }
 }
 
-export type CoreRenderMode = 'webgl' | 'static';
+/**
+ * - webgl: the animated particle sculpture.
+ * - still: one WebGL frame, no animation loop (reduced motion / "Reduced" graphics).
+ * - fallback: the SVG rendition, when WebGL is unavailable or has failed.
+ */
+export type SculptureRenderMode = 'webgl' | 'still' | 'fallback';
 
-/** Decides how the Living Core renders. Primary features never depend on this. */
-export function chooseCoreRenderMode(opts: {
+/** Decides how the sculpture renders. Primary features never depend on this. */
+export function chooseSculptureRenderMode(opts: {
   webglAvailable: boolean;
   reducedMotion: boolean;
-  quality: 'auto' | 'high' | 'low' | 'static';
+  quality: GraphicsQuality;
   webglFailed: boolean;
-}): CoreRenderMode {
-  if (!opts.webglAvailable || opts.webglFailed) return 'static';
-  if (opts.quality === 'static' || opts.reducedMotion) return 'static';
+}): SculptureRenderMode {
+  if (!opts.webglAvailable || opts.webglFailed) return 'fallback';
+  if (opts.quality === 'reduced' || opts.reducedMotion) return 'still';
   return 'webgl';
 }

@@ -1,9 +1,8 @@
 import { createStore } from 'zustand/vanilla';
-import type { AppMode } from '@/types';
 
 /**
- * Non-React channel between the app and the Living Core renderer.
- * The 3D scene reads this with `coreStore.getState()` inside its frame loop,
+ * Non-React channel between the app and the sculpture renderer.
+ * The WebGL scene reads this with `coreStore.getState()` inside its frame loop,
  * so signals and pointer movement never trigger React renders.
  */
 export type CoreSignalKind = 'save' | 'release' | 'complete';
@@ -17,26 +16,21 @@ export interface CoreSignal {
 }
 
 export interface CoreState {
-  mode: AppMode;
   signal: CoreSignal | null;
-  /** DOM element the orb should cover; its rect is read once per frame by the renderer. */
-  anchorEl: HTMLElement | null;
-  /** True once the WebGL scene has drawn its first frame (the CSS orb then fades out). */
+  /** True once the WebGL scene has drawn its first frame (the SVG fallback then fades out). */
   webglReady: boolean;
-  /** Set when the WebGL scene crashed or lost its context; the static core takes over for the session. */
+  /** Set when the WebGL scene crashed or lost its context; the fallback takes over for the session. */
   webglFailed: boolean;
-  /** Normalised pointer position (-1..1) for Explore mode reactions. */
+  /** Normalised pointer position (-1..1) relative to the viewport. */
   pointer: { x: number; y: number };
-  /** True while the user is focusing; the core calms down. */
+  /** True while a focus session is running. */
   focusRunning: boolean;
 }
 
 let seq = 0;
 
 export const coreStore = createStore<CoreState>()(() => ({
-  mode: 'home',
   signal: null,
-  anchorEl: null,
   webglReady: false,
   webglFailed: false,
   pointer: { x: 0, y: 0 },

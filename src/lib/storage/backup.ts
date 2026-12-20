@@ -13,14 +13,20 @@ import { idleFocusRecord } from './focusPersistence';
 import { clearFocusSnapshot } from '@/features/focus/snapshotStorage';
 
 export const BACKUP_APP_ID = 'voidspace';
-export const BACKUP_FORMAT_VERSION = 1;
+/**
+ * 1: VOIDSPACE 2.x.
+ * 2: VOIDSPACE 3 — thoughts may carry `favorite` and `links`, sessions a break
+ *    `kind`. Version 1 files are upgraded on import. The bump makes V2 refuse
+ *    V3 files with a clear message instead of silently dropping the new fields.
+ */
+export const BACKUP_FORMAT_VERSION = 2;
 /** Hard cap on imported file size; protects against freezing the tab on huge input. */
 export const MAX_BACKUP_BYTES = 32 * 1024 * 1024;
 const MAX_ITEMS = 50_000;
 
-export interface BackupV1 {
+export interface Backup {
   app: typeof BACKUP_APP_ID;
-  formatVersion: 1;
+  formatVersion: typeof BACKUP_FORMAT_VERSION;
   exportedAt: string;
   data: {
     thoughts: Thought[];
@@ -34,9 +40,9 @@ const backupEnvelopeSchema = z.object({
   formatVersion: z.number().int().positive(),
 });
 
-const backupV1Schema = z.object({
+const backupSchema = z.object({
   app: z.literal(BACKUP_APP_ID),
-  formatVersion: z.literal(1),
+  formatVersion: z.literal(BACKUP_FORMAT_VERSION),
   exportedAt: z.string().max(64),
   data: z.object({
     thoughts: z.array(thoughtSchema).max(MAX_ITEMS),
@@ -46,16 +52,18 @@ const backupV1Schema = z.object({
 });
 
 /**
- * Format migrations: each entry upgrades a parsed backup from version N to N+1.
- * Only version 1 exists today; future formats register `2: (v1) => v2` here and
- * bump BACKUP_FORMAT_VERSION, so older backup files keep importing.
+ * Format migrations: each entry upgrades a parsed backup from version N to N+1,
+ * so older backup files keep importing. The final shape is validated afterwards.
  */
-const FORMAT_MIGRATIONS: Record<number, (input: unknown) => unknown> = {};
+const FORMAT_MIGRATIONS: Record<number, (input: unknown) => unknown> = {
+  // Version 2 only adds optional fields; a version 1 document is already valid.
+  1: (v1) => ({ ...(v1 as object), formatVersion: 2 }),
+};
 
 export type ConflictStrategy = 'keep-newer' | 'keep-existing' | 'replace';
 
 export interface ImportPlan {
-  backup: BackupV1;
+  backup: Backup;
   thoughts: { new: number; conflicting: number; identical: number };
   focusSessions: { new: number; conflicting: number; identical: number };
   hasPreferences: boolean;
@@ -69,7 +77,7 @@ export interface ImportResult {
   preferencesApplied: boolean;
 }
 
-export async function exportBackup(db: VoidspaceDB = getDb(), now: Date = new Date()): Promise<BackupV1> {
+export async function exportBackup(db: VoidspaceDB = getDb(), now: Date = new Date()): Promise<Backup> {
   const backup = await guard(() =>
     db.transaction('r', db.thoughts, db.focusSessions, db.preferences, async () => {
       const [thoughts, focusSessions, prefsRow] = await Promise.all([
@@ -82,7 +90,7 @@ export async function exportBackup(db: VoidspaceDB = getDb(), now: Date = new Da
         formatVersion: BACKUP_FORMAT_VERSION,
         exportedAt: now.toISOString(),
         data: { thoughts, focusSessions, preferences: normalizePreferences(prefsRow) },
-      } satisfies BackupV1;
+      } satisfies Backup;
     }),
   );
   // Refuse to produce a file that this version could not restore.
@@ -99,7 +107,7 @@ export function backupFileName(now: Date = new Date()): string {
  * Parses and validates untrusted backup text. Throws StorageError('validation')
  * with a specific message; never writes anything.
  */
-export function parseBackup(text: string): BackupV1 {
+export function parseBackup(text: string): Backup {
   assertBackupSize(text.length); // cheap lower bound before allocating a Blob
   assertBackupSize(new Blob([text]).size);
   let raw: unknown;
@@ -126,7 +134,7 @@ export function parseBackup(text: string): BackupV1 {
     version += 1;
   }
 
-  const parsed = backupV1Schema.safeParse(current);
+  const parsed = backupSchema.safeParse(current);
   if (!parsed.success) {
     throw new StorageError('validation', `The backup contains invalid data — ${firstIssueMessage(parsed.error)}`);
   }
@@ -140,7 +148,7 @@ export function parseBackup(text: string): BackupV1 {
     if (ids.has(s.id)) throw new StorageError('validation', 'The backup contains duplicate session IDs.');
     ids.add(s.id);
   }
-  return parsed.data as BackupV1;
+  return parsed.data as Backup;
 }
 
 function assertBackupSize(bytes: number): void {
@@ -149,7 +157,7 @@ function assertBackupSize(bytes: number): void {
   }
 }
 
-export function serializeBackup(backup: BackupV1): string {
+export function serializeBackup(backup: Backup): string {
   const text = JSON.stringify(backup);
   // Same schema, item limits and UTF-8 byte limit as import.
   parseBackup(text);
@@ -157,9 +165,15 @@ export function serializeBackup(backup: BackupV1): string {
 }
 
 /** Reject oversized files before allocating their decoded text. */
-export async function parseBackupFile(file: Pick<File, 'size' | 'text'>): Promise<BackupV1> {
+export async function parseBackupFile(file: Pick<File, 'size' | 'text'>): Promise<Backup> {
   assertBackupSize(file.size);
   return parseBackup(await file.text());
+}
+
+function sameLinks(a: readonly string[] | undefined, b: readonly string[] | undefined): boolean {
+  const x = [...(a ?? [])].sort();
+  const y = [...(b ?? [])].sort();
+  return x.length === y.length && x.every((v, i) => v === y[i]);
 }
 
 function sameThought(a: Thought, b: Thought): boolean {
@@ -167,13 +181,16 @@ function sameThought(a: Thought, b: Thought): boolean {
     a.content === b.content &&
     a.category === b.category &&
     a.createdAt === b.createdAt &&
-    a.updatedAt === b.updatedAt
+    a.updatedAt === b.updatedAt &&
+    !!a.favorite === !!b.favorite &&
+    sameLinks(a.links, b.links)
   );
 }
 
 function sameSession(a: FocusSession, b: FocusSession): boolean {
   return (
     a.status === b.status &&
+    a.kind === b.kind &&
     a.actualFocusedSeconds === b.actualFocusedSeconds &&
     a.plannedDurationSeconds === b.plannedDurationSeconds &&
     a.startedAt === b.startedAt &&
@@ -182,7 +199,7 @@ function sameSession(a: FocusSession, b: FocusSession): boolean {
 }
 
 /** Dry run: tells the user what an import would do before anything is written. */
-export async function planImport(backup: BackupV1, db: VoidspaceDB = getDb()): Promise<ImportPlan> {
+export async function planImport(backup: Backup, db: VoidspaceDB = getDb()): Promise<ImportPlan> {
   return guard(() => db.transaction('r', db.thoughts, db.focusSessions, db.focusState, async () => {
     const generation = (await db.focusState.get('focus'))?.generation ?? 0;
     const existingThoughts = await db.thoughts.bulkGet(backup.data.thoughts.map((t) => t.id));
@@ -223,7 +240,7 @@ function resolve<T extends { updatedAt?: number; endedAt?: number }>(
  * Existing data that is not in the backup is never removed.
  */
 export async function applyImport(
-  backup: BackupV1,
+  backup: Backup,
   options: { strategy: ConflictStrategy; includePreferences: boolean; expectedGeneration?: number },
   db: VoidspaceDB = getDb(),
 ): Promise<ImportResult> {

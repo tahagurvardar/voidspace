@@ -33,7 +33,7 @@ async function resolveTransition(db: VoidspaceDB, transition: machine.Transition
   const existing = await db.focusSessions.get(record.id);
   const identical = existing && (Object.keys(record) as Array<keyof FocusSession>).every((key) => record[key] === existing[key]);
   return identical ? { timer: transition.state } : {
-    timer: machine.createIdle(transition.state.plannedSeconds),
+    timer: machine.createIdle(transition.state.plannedSeconds, machine.kindOf(transition.state)),
     warning: 'A different terminal record already exists for this session. Existing history was preserved.',
   };
 }

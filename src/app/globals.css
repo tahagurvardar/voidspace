@@ -1,36 +1,42 @@
 @import 'tailwindcss';
 
 /*
- * VOIDSPACE design tokens — derived from the approved v2 reference.
- * Midnight navy field, violet/indigo light, electric-blue accents.
+ * VOIDSPACE 3 — "observatory" design tokens.
+ * Deep night field (#050811 → #10172A), lavender as the single interactive
+ * accent, cyan reserved for light in the sculpture and data highlights.
+ * Token names from V2 are kept and remapped so shared components stay coherent.
  */
 @theme {
-  --color-void: #080c19;
-  --color-void-deep: #05070f;
-  --color-panel: #0d1226;
-  --color-surface: #141a33;
-  --color-surface-raised: #1a2142;
-  --color-line: #252c50;
-  --color-line-strong: #363f6e;
+  --color-void: #050811;
+  --color-void-deep: #03050b;
+  --color-night: #080d1b;
+  --color-panel: #10172a;
+  --color-surface: rgb(16 23 42 / 0.72);
+  --color-surface-raised: #151d35;
+  --color-line: rgb(185 162 255 / 0.14);
+  --color-line-strong: rgb(185 162 255 / 0.28);
 
-  --color-ink: #ecebfa;
-  --color-ink-muted: #a9aecb;
-  --color-ink-faint: #8288ad;
+  --color-ink: #f3f5ff;
+  --color-ink-muted: #a6adc8;
+  --color-ink-faint: #7d84a6;
 
-  --color-violet: #8e7cf6;
-  --color-violet-soft: #c9bfff;
-  --color-violet-deep: #4b3bb0;
-  --color-signal: #6f8bff;
-  --color-danger: #f08aa0;
-  --color-success: #7fd6c2;
+  --color-lavender: #b9a2ff;
+  --color-violet: #886bff;
+  --color-violet-soft: #cbbcff;
+  --color-violet-deep: #3a2c86;
+  --color-cyan: #78dfff;
+  --color-signal: #78dfff;
+  --color-danger: #ff8fa8;
+  --color-success: #8fe3c8;
 
-  --color-cat-idea: #a594ff;
-  --color-cat-task: #6f9bff;
-  --color-cat-feeling: #f09ac4;
-  --color-cat-note: #6fd6c8;
-  --color-cat-none: #d9dcf2;
+  --color-cat-idea: #b9a2ff;
+  --color-cat-task: #78dfff;
+  --color-cat-feeling: #f2a6cf;
+  --color-cat-note: #9fe8c8;
+  --color-cat-none: #dfe3f6;
 
-  --font-sans: var(--font-sora), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-newsreader), ui-serif, Georgia, serif;
 
   --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -38,6 +44,8 @@
 @layer base {
   :root {
     color-scheme: dark;
+    --nav-h: 3.5rem;
+    --tabbar-h: 0px;
   }
 
   html,
@@ -55,33 +63,56 @@
   }
 
   ::selection {
-    background: color-mix(in oklab, var(--color-violet) 45%, transparent);
+    background: rgb(136 107 255 / 0.45);
     color: #fff;
   }
 
   :focus-visible {
-    outline: 2px solid var(--color-violet-soft);
+    outline: 2px solid var(--color-lavender);
     outline-offset: 3px;
-    border-radius: 6px;
+    border-radius: 8px;
   }
 
   input[type='range'] {
-    accent-color: var(--color-violet);
+    accent-color: var(--color-lavender);
   }
 
-  /* Native dialogs: we position and style them ourselves. */
+  input[type='checkbox'],
+  input[type='radio'] {
+    accent-color: var(--color-lavender);
+  }
+
   dialog::backdrop {
-    background: rgb(3 5 12 / 0.72);
-    backdrop-filter: blur(3px);
+    background: rgb(3 5 11 / 0.7);
+    backdrop-filter: blur(6px);
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
   }
 }
 
 @layer components {
-  /* Quiet, tactile control surface shared by buttons and cards. */
+  .font-display {
+    font-family: var(--font-display);
+    font-optical-sizing: auto;
+    letter-spacing: -0.015em;
+  }
+
+  /* Minimal glass: a hint of fill and one hairline. Used sparingly. */
+  .vs-glass,
   .vs-surface {
-    background: var(--color-surface);
-    border: 1px solid color-mix(in oklab, var(--color-line) 70%, transparent);
-    border-radius: 10px;
+    background: linear-gradient(180deg, rgb(21 29 53 / 0.62), rgb(12 18 34 / 0.58));
+    border: 1px solid var(--color-line);
+    border-radius: 14px;
+    backdrop-filter: blur(14px) saturate(1.15);
+    -webkit-backdrop-filter: blur(14px) saturate(1.15);
+  }
+
+  .vs-hairline {
+    border-color: var(--color-line);
   }
 
   .vs-btn {
@@ -89,16 +120,18 @@
     align-items: center;
     justify-content: center;
     gap: 0.5rem;
-    min-height: 2.5rem;
-    padding: 0 1rem;
-    border-radius: 9px;
-    font-size: 0.875rem;
+    min-height: 2.75rem;
+    padding: 0 1.15rem;
+    border-radius: 999px;
+    font-size: 0.9rem;
     font-weight: 500;
-    letter-spacing: 0.01em;
+    letter-spacing: 0.005em;
+    white-space: nowrap;
     transition:
-      background-color 160ms var(--ease-out-soft),
-      border-color 160ms var(--ease-out-soft),
-      color 160ms var(--ease-out-soft),
+      background-color 180ms var(--ease-out-soft),
+      border-color 180ms var(--ease-out-soft),
+      color 180ms var(--ease-out-soft),
+      box-shadow 180ms var(--ease-out-soft),
       transform 120ms var(--ease-out-soft);
     user-select: none;
     -webkit-tap-highlight-color: transparent;
@@ -111,25 +144,29 @@
     cursor: not-allowed;
   }
 
+  /* Lavender primary with dark ink: ~9:1 contrast. */
   .vs-btn-primary {
-    background: linear-gradient(180deg, #6c5ae6, #5948c7);
-    color: #fff;
+    background: linear-gradient(180deg, #c7b4ff, #ae95ff);
+    color: #140d33;
     box-shadow:
-      0 0 0 1px rgb(201 191 255 / 0.25) inset,
-      0 8px 24px -10px rgb(124 104 240 / 0.7);
+      0 0 0 1px rgb(255 255 255 / 0.25) inset,
+      0 10px 30px -12px rgb(150 120 255 / 0.85);
   }
   .vs-btn-primary:hover:not(:disabled) {
-    background: linear-gradient(180deg, #7160e8, #6250d5);
+    background: linear-gradient(180deg, #d2c2ff, #b9a2ff);
+    box-shadow:
+      0 0 0 1px rgb(255 255 255 / 0.35) inset,
+      0 12px 34px -10px rgb(160 130 255 / 0.95);
   }
 
   .vs-btn-ghost {
-    background: var(--color-surface);
+    background: rgb(185 162 255 / 0.06);
     color: var(--color-ink);
-    border: 1px solid var(--color-line);
+    border: 1px solid var(--color-line-strong);
   }
   .vs-btn-ghost:hover:not(:disabled) {
-    background: var(--color-surface-raised);
-    border-color: var(--color-line-strong);
+    background: rgb(185 162 255 / 0.12);
+    border-color: rgb(185 162 255 / 0.45);
   }
 
   .vs-btn-quiet {
@@ -137,88 +174,97 @@
   }
   .vs-btn-quiet:hover:not(:disabled) {
     color: var(--color-ink);
-    background: rgb(255 255 255 / 0.04);
+    background: rgb(255 255 255 / 0.05);
   }
 
   .vs-btn-danger {
-    background: color-mix(in oklab, var(--color-danger) 16%, var(--color-surface));
-    color: #ffd6df;
-    border: 1px solid color-mix(in oklab, var(--color-danger) 40%, transparent);
+    background: rgb(255 143 168 / 0.12);
+    color: #ffd3dd;
+    border: 1px solid rgb(255 143 168 / 0.4);
   }
   .vs-btn-danger:hover:not(:disabled) {
-    background: color-mix(in oklab, var(--color-danger) 26%, var(--color-surface));
+    background: rgb(255 143 168 / 0.2);
+  }
+
+  .vs-btn-sm {
+    min-height: 2.25rem;
+    padding: 0 0.85rem;
+    font-size: 0.8125rem;
   }
 
   .vs-icon-btn {
     display: inline-grid;
     place-items: center;
-    width: 2.5rem;
-    height: 2.5rem;
-    border-radius: 9px;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 999px;
     color: var(--color-ink-muted);
     transition:
       color 160ms,
       background-color 160ms;
   }
-  .vs-icon-btn:hover {
+  .vs-icon-btn:hover:not(:disabled) {
     color: var(--color-ink);
-    background: rgb(255 255 255 / 0.05);
+    background: rgb(255 255 255 / 0.06);
+  }
+  .vs-icon-btn:disabled {
+    opacity: 0.4;
   }
   .vs-icon-btn[aria-pressed='true'] {
-    color: var(--color-violet-soft);
+    color: var(--color-lavender);
   }
 
   .vs-input {
     width: 100%;
-    background: var(--color-void-deep);
-    border: 1px solid var(--color-line);
-    border-radius: 10px;
+    background: rgb(8 13 27 / 0.72);
+    border: 1px solid var(--color-line-strong);
+    border-radius: 12px;
     color: var(--color-ink);
-    padding: 0.65rem 0.85rem;
+    padding: 0.7rem 0.95rem;
     font-size: 0.9375rem;
-    transition: border-color 160ms;
+    transition:
+      border-color 160ms,
+      box-shadow 160ms;
   }
   .vs-input::placeholder {
     color: var(--color-ink-faint);
   }
   .vs-input:hover {
-    border-color: var(--color-line-strong);
+    border-color: rgb(185 162 255 / 0.4);
   }
   .vs-input:focus-visible {
     outline: none;
-    border-color: var(--color-violet);
-    box-shadow: 0 0 0 3px rgb(142 124 246 / 0.25);
+    border-color: var(--color-lavender);
+    box-shadow: 0 0 0 3px rgb(185 162 255 / 0.22);
   }
 
-  /* Small uppercase label used sparingly, as in the reference ("WELCOME TO YOUR SPACE"). */
   .vs-kicker {
     font-size: 0.6875rem;
-    letter-spacing: 0.14em;
+    letter-spacing: 0.16em;
     text-transform: uppercase;
-    color: var(--color-violet-soft);
-    opacity: 0.85;
+    color: var(--color-lavender);
   }
 
-  /* Segmented control (radio group styled as a pill track). */
   .vs-segment {
     display: inline-flex;
     padding: 3px;
     gap: 2px;
-    border-radius: 10px;
-    background: var(--color-void-deep);
-    border: 1px solid var(--color-line);
+    border-radius: 999px;
+    background: rgb(8 13 27 / 0.7);
+    border: 1px solid var(--color-line-strong);
   }
   .vs-segment > button,
   .vs-segment > label {
     min-height: 2.25rem;
-    padding: 0 0.85rem;
-    border-radius: 7px;
+    padding: 0 0.95rem;
+    border-radius: 999px;
     font-size: 0.8125rem;
     color: var(--color-ink-muted);
     display: inline-flex;
     align-items: center;
     gap: 0.4rem;
     cursor: pointer;
+    white-space: nowrap;
     transition:
       background-color 160ms,
       color 160ms;
@@ -231,200 +277,238 @@
   .vs-segment > [aria-pressed='true'],
   .vs-segment > [aria-selected='true'],
   .vs-segment > label:has(input:checked) {
-    background: var(--color-surface-raised);
-    color: var(--color-ink);
-    box-shadow: 0 0 0 1px var(--color-line-strong) inset;
+    background: var(--color-lavender);
+    color: #140d33;
+    font-weight: 500;
   }
   .vs-segment > label:has(input:focus-visible) {
-    outline: 2px solid var(--color-violet-soft);
-    outline-offset: 1px;
+    outline: 2px solid var(--color-lavender);
+    outline-offset: 2px;
   }
 
-  /* Writing surface: the textarea and its actions read as one object. */
-  .vs-composer {
+  .vs-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 2.25rem;
+    padding: 0 0.8rem;
+    border-radius: 999px;
     border: 1px solid var(--color-line);
-    border-radius: 14px;
-    background: linear-gradient(180deg, var(--color-void-deep), color-mix(in oklab, var(--color-void-deep) 70%, var(--color-panel)));
+    font-size: 0.8125rem;
+    color: var(--color-ink-muted);
+    transition:
+      border-color 160ms,
+      color 160ms,
+      background-color 160ms;
+  }
+  .vs-chip:hover {
+    color: var(--color-ink);
+    border-color: var(--color-line-strong);
+  }
+  .vs-chip[aria-pressed='true'],
+  .vs-chip[aria-checked='true'] {
+    color: var(--color-ink);
+    border-color: rgb(185 162 255 / 0.55);
+    background: rgb(185 162 255 / 0.12);
+  }
+
+  .vs-composer {
+    border: 1px solid var(--color-line-strong);
+    border-radius: 16px;
+    background: rgb(8 13 27 / 0.7);
+    backdrop-filter: blur(10px);
     transition:
       border-color 160ms,
       box-shadow 160ms;
   }
   .vs-composer:hover {
-    border-color: var(--color-line-strong);
+    border-color: rgb(185 162 255 / 0.42);
   }
   .vs-composer:focus-within {
-    border-color: var(--color-violet);
-    box-shadow: 0 0 0 3px rgb(142 124 246 / 0.2);
+    border-color: var(--color-lavender);
+    box-shadow:
+      0 0 0 3px rgb(185 162 255 / 0.18),
+      0 20px 60px -30px rgb(136 107 255 / 0.6);
   }
 
   .vs-scroll {
     scrollbar-width: thin;
-    scrollbar-color: var(--color-line-strong) transparent;
+    scrollbar-color: rgb(185 162 255 / 0.25) transparent;
+  }
+
+  .vs-tabular {
+    font-variant-numeric: tabular-nums;
   }
 }
 
-/* ───────────── Layout ───────────── */
+/* ───────────── Atmosphere ───────────── */
 
-/* Home orb: as large as the space left after header, headline, tagline and cards. */
-.home-core {
-  width: clamp(10rem, min(86vw, 100dvh - 22.5rem), 34rem);
-}
-
-/* Explore canvases: whatever height remains for them above the navigation. */
-.vs-play-canvas {
-  height: clamp(15rem, 100dvh - 27rem, 34rem);
-}
-
-/* Scrolling regions end with a short fade so content visibly stops above the nav. */
-.vs-fade-bottom {
-  mask-image: linear-gradient(to bottom, #000 calc(100% - 2.25rem), transparent);
-}
-
-/* ───────────── Living Core: static/CSS fallback orb ───────────── */
-
-.core-halo {
-  /* Box-shadow glow: unlike an oversized layer, it never creates scrollable overflow. */
-  position: absolute;
-  inset: 26%;
-  border-radius: 9999px;
-  box-shadow:
-    0 0 90px 50px rgb(110 90 230 / 0.16),
-    0 0 180px 90px rgb(70 60 170 / 0.08);
+/* Fixed backdrop: two soft nebula washes and a fine star field (pure CSS, no animation). */
+.vs-atmosphere {
+  position: fixed;
+  inset: 0;
   pointer-events: none;
+  background:
+    radial-gradient(60% 50% at 78% 38%, rgb(88 70 190 / 0.16), transparent 70%),
+    radial-gradient(45% 40% at 12% 85%, rgb(40 110 170 / 0.1), transparent 70%),
+    linear-gradient(180deg, #050811 0%, #080d1b 55%, #070b17 100%);
 }
-
-.core-orb {
+.vs-atmosphere::before,
+.vs-atmosphere::after {
+  content: '';
   position: absolute;
   inset: 0;
-  border-radius: 9999px;
-  background:
-    radial-gradient(circle at 50% 50%, rgb(240 232 255 / 0.95) 0%, rgb(186 164 255 / 0.85) 12%, transparent 38%),
-    radial-gradient(circle at 50% 50%, #8a6ff0 0%, #6a51d8 38%, #3b2c95 72%, #1b1650 100%);
-  box-shadow:
-    0 0 60px -10px rgb(124 104 240 / 0.6),
-    inset 0 0 40px rgb(10 8 40 / 0.6);
-  transition:
-    filter 600ms var(--ease-out-soft),
-    transform 600ms var(--ease-out-soft);
+  background-repeat: repeat;
+}
+.vs-atmosphere::before {
+  opacity: 0.55;
+  background-image:
+    radial-gradient(1px 1px at 20px 30px, rgb(220 225 255 / 0.7), transparent 60%),
+    radial-gradient(1px 1px at 140px 90px, rgb(200 190 255 / 0.55), transparent 60%),
+    radial-gradient(1.2px 1.2px at 260px 170px, rgb(150 225 255 / 0.6), transparent 60%),
+    radial-gradient(1px 1px at 90px 220px, rgb(240 240 255 / 0.45), transparent 60%),
+    radial-gradient(1px 1px at 310px 40px, rgb(220 210 255 / 0.5), transparent 60%);
+  background-size: 360px 260px;
+}
+.vs-atmosphere::after {
+  opacity: 0.35;
+  background-image:
+    radial-gradient(1px 1px at 60px 140px, rgb(255 255 255 / 0.6), transparent 60%),
+    radial-gradient(1.4px 1.4px at 210px 60px, rgb(190 170 255 / 0.55), transparent 60%),
+    radial-gradient(1px 1px at 380px 230px, rgb(150 225 255 / 0.5), transparent 60%);
+  background-size: 470px 330px;
 }
 
-.core-ring {
+/* Scrolling regions end with a short fade so content visibly stops above the tab bar. */
+.vs-fade-bottom {
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 1.5rem), transparent);
+}
+
+/* Explore canvases: whatever height remains. */
+.vs-play-canvas {
+  height: clamp(15rem, 100dvh - 24rem, 34rem);
+}
+
+/* ───────────── Home sculpture fallback (no WebGL / reduced graphics) ───────────── */
+
+.sculpture-fallback {
   position: absolute;
-  left: 50%;
-  top: 50%;
-  border-radius: 9999px;
-  border: 2px solid rgb(150 140 230 / 0.55);
-  pointer-events: none;
+  inset: 0;
 }
-
-.core-fallback[data-mode='focus'] .core-orb {
-  filter: hue-rotate(-12deg) saturate(0.85);
+.sculpture-fallback svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
 }
-.core-fallback[data-mode='explore'] .core-orb {
-  filter: saturate(1.15) brightness(1.06);
-}
-
 @media (prefers-reduced-motion: no-preference) {
-  .core-fallback[data-animate='true'] .core-orb {
-    animation: core-breathe 7s ease-in-out infinite;
-  }
-  .core-fallback[data-animate='true'] .core-ring-a {
-    animation: core-ring-drift 40s linear infinite;
+  .sculpture-fallback[data-animate='true'] .sculpture-fallback-spin {
+    transform-origin: 50% 50%;
+    animation: sculpture-drift 60s linear infinite;
   }
 }
-
-@keyframes core-breathe {
-  0%,
-  100% {
-    transform: scale(1);
-  }
-  50% {
-    transform: scale(1.025);
-  }
-}
-
-@keyframes core-ring-drift {
-  from {
-    transform: translate(-50%, -50%) rotate(-24deg);
-  }
+@keyframes sculpture-drift {
   to {
-    transform: translate(-50%, -50%) rotate(336deg);
+    transform: rotate(360deg);
   }
 }
 
-/* ───────────── ARCHIVE: selected star ───────────── */
-
-@media (prefers-reduced-motion: no-preference) {
-  :root:not(:has([data-reduced-motion='true'])) .constellation-ring {
-    animation: constellation-ring 2.8s ease-in-out infinite;
-  }
+/* A saved thought briefly lifts away from the composer. */
+.thought-lift {
+  animation: thought-lift 900ms var(--ease-out-soft) forwards;
 }
-
-@keyframes constellation-ring {
-  0%,
+@keyframes thought-lift {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1);
+    filter: blur(0);
+  }
   100% {
-    transform: scale(1);
-    opacity: 0.9;
-  }
-  50% {
-    transform: scale(1.18);
-    opacity: 0.45;
+    opacity: 0;
+    transform: translate(40px, -36px) scale(0.92);
+    filter: blur(6px);
   }
 }
-
-/* ───────────── CLEAR: release dissolve ───────────── */
 
 .thought-dissolve {
   animation: thought-dissolve 900ms var(--ease-out-soft) forwards;
 }
-
 @keyframes thought-dissolve {
   0% {
     opacity: 1;
     filter: blur(0);
     letter-spacing: 0;
-    transform: translateY(0);
   }
   100% {
     opacity: 0;
     filter: blur(10px);
-    letter-spacing: 0.35em;
-    transform: translateY(-18px);
+    letter-spacing: 0.3em;
   }
 }
 
-.star-rise {
-  animation: star-rise 1100ms var(--ease-out-soft) forwards;
+/* ───────────── Focus ───────────── */
+
+.focus-sky {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(40% 30% at 18% 22%, rgb(120 100 220 / 0.14), transparent 70%),
+    radial-gradient(35% 28% at 82% 30%, rgb(80 140 220 / 0.1), transparent 70%),
+    linear-gradient(180deg, #04070f 0%, #070c1c 60%, #0a1230 100%);
 }
 
-@keyframes star-rise {
-  0% {
-    opacity: 0;
-    transform: translate(-50%, 0) scale(0.4);
-  }
-  25% {
-    opacity: 1;
-    transform: translate(-50%, -12px) scale(1.1);
-  }
-  100% {
-    opacity: 0;
-    transform: translate(-50%, -90px) scale(0.6);
-  }
+/* Planetary horizon: a huge disc whose top edge forms the curved limb. */
+.focus-planet {
+  position: absolute;
+  left: 50%;
+  width: max(180vw, 1600px);
+  aspect-ratio: 1;
+  transform: translateX(-50%);
+  top: calc(100% - var(--horizon, 22vh));
+  border-radius: 50%;
+  background:
+    radial-gradient(closest-side at 50% 50%, #050916 92%, transparent 100%),
+    radial-gradient(farthest-side at 50% 0%, rgb(90 120 255 / 0.5), transparent 30%);
+  box-shadow:
+    0 -2px 0 0 rgb(150 190 255 / 0.65),
+    0 -10px 40px 0 rgb(110 140 255 / 0.45),
+    0 -40px 120px 10px rgb(100 90 230 / 0.28),
+    inset 0 30px 80px -20px rgb(120 160 255 / 0.35);
 }
+.focus-planet::after {
+  /* Faint surface texture near the limb. */
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(farthest-side at 50% 0%, rgb(160 200 255 / 0.12), transparent 12%);
+}
+
+.focus-ring-track {
+  stroke: rgb(185 162 255 / 0.18);
+}
+.focus-ring-progress {
+  stroke: url(#focus-ring-gradient);
+  filter: drop-shadow(0 0 6px rgb(160 140 255 / 0.7));
+  transition: stroke-dashoffset 900ms linear;
+}
+[data-reduced-motion='true'] .focus-ring-progress {
+  transition: none;
+}
+
+/* ───────────── Reduced motion ───────────── */
 
 @media (prefers-reduced-motion: reduce) {
   .thought-dissolve,
-  .star-rise {
+  .thought-lift {
     animation-duration: 1ms;
   }
 }
-
-/* App-level reduced motion (user setting), mirrors the media query. */
 [data-reduced-motion='true'] .thought-dissolve,
-[data-reduced-motion='true'] .star-rise {
+[data-reduced-motion='true'] .thought-lift {
   animation-duration: 1ms;
 }
-[data-reduced-motion='true'] .core-orb,
-[data-reduced-motion='true'] .core-ring-a {
+[data-reduced-motion='true'] .sculpture-fallback-spin {
   animation: none !important;
 }
