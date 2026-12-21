@@ -1,9 +1,12 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { StrictMode } from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { VoidspaceDB } from '@/lib/storage/db';
 import type { Thought } from '@/types';
 import { GalaxyPanel } from '@/features/galaxy/GalaxyPanel';
+import { GalaxyCanvas } from '@/features/galaxy/GalaxyCanvas';
+import { layoutGalaxy } from '@/features/galaxy/galaxyLayout';
 import { useAppStore } from '@/store/appStore';
 import { usePreferencesStore } from '@/store/preferencesStore';
 import { DEFAULT_PREFERENCES } from '@/types';
@@ -41,8 +44,31 @@ async function openList(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('Galaxy', () => {
+  it('reschedules a map frame when Strict Mode replays its effects', () => {
+    const request = vi.spyOn(window, 'requestAnimationFrame').mockReturnValueOnce(1).mockReturnValueOnce(2);
+    const cancel = vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {});
+    const { unmount } = render(
+      <StrictMode>
+        <GalaxyCanvas
+          layout={layoutGalaxy([])}
+          edges={[]}
+          thoughtsById={new Map()}
+          matches={null}
+          selectedId={null}
+          onSelect={() => {}}
+          reducedMotion
+        />
+      </StrictMode>,
+    );
+
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(cancel).toHaveBeenCalledWith(1);
+    unmount();
+    expect(cancel).toHaveBeenCalledWith(2);
+  });
+
   it('invites the first thought when empty', async () => {
-    render(<GalaxyPanel />);
+    render(<GalaxyPanel onNavigate={() => {}} />);
     expect(await screen.findByText('Your galaxy is waiting for its first star.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Write a thought' })).toBeInTheDocument();
   });
@@ -50,7 +76,7 @@ describe('Galaxy', () => {
   it('maps every stored thought to one star and offers the same thoughts as a list', async () => {
     await seed();
     const user = userEvent.setup();
-    render(<GalaxyPanel />);
+    render(<GalaxyPanel onNavigate={() => {}} />);
     expect(await screen.findByTestId('galaxy-canvas')).toHaveAttribute('data-star-count', '3');
     const list = await openList(user);
     expect(within(list).getAllByTestId('thought-item')).toHaveLength(3);
@@ -61,7 +87,7 @@ describe('Galaxy', () => {
   it('selecting a thought opens its details; it can be edited and favourited', async () => {
     await seed();
     const user = userEvent.setup();
-    render(<GalaxyPanel />);
+    render(<GalaxyPanel onNavigate={() => {}} />);
     const list = await openList(user);
     await user.click(within(list).getByRole('button', { name: /Explore softer light/ }));
     const details = await screen.findByTestId('selected-thought');
@@ -83,7 +109,7 @@ describe('Galaxy', () => {
   it('links and unlinks thoughts explicitly, on both sides', async () => {
     await seed();
     const user = userEvent.setup();
-    render(<GalaxyPanel />);
+    render(<GalaxyPanel onNavigate={() => {}} />);
     const list = await openList(user);
     await user.click(within(list).getByRole('button', { name: /Explore softer light/ }));
     const details = await screen.findByTestId('selected-thought');
@@ -103,7 +129,7 @@ describe('Galaxy', () => {
     await db.thoughts.update('a', { links: ['b'] });
     await db.thoughts.update('b', { links: ['a'] });
     const user = userEvent.setup();
-    render(<GalaxyPanel />);
+    render(<GalaxyPanel onNavigate={() => {}} />);
     const list = await openList(user);
     await user.click(within(list).getByRole('button', { name: /Book the library room/ }));
     const details = await screen.findByTestId('selected-thought');
@@ -120,7 +146,7 @@ describe('Galaxy', () => {
   it('search, category filters and favourites narrow the list and dim the map', async () => {
     await seed();
     const user = userEvent.setup();
-    render(<GalaxyPanel />);
+    render(<GalaxyPanel onNavigate={() => {}} />);
     const list = await openList(user);
     await user.type(screen.getByLabelText('Search thoughts'), 'walk');
     expect(within(list).getAllByTestId('thought-item')).toHaveLength(1);
@@ -138,7 +164,7 @@ describe('Galaxy', () => {
 
   it('the map is keyboard operable: arrows select stars, Escape clears', async () => {
     await seed();
-    render(<GalaxyPanel />);
+    render(<GalaxyPanel onNavigate={() => {}} />);
     const canvas = await screen.findByTestId('galaxy-canvas');
     expect(canvas).toHaveAttribute('tabindex', '0');
     canvas.focus();
@@ -157,7 +183,7 @@ describe('Galaxy', () => {
   it('reveals a thought requested from Home', async () => {
     await seed();
     useAppStore.setState({ galaxyFocusId: 'c' });
-    render(<GalaxyPanel />);
+    render(<GalaxyPanel onNavigate={() => {}} />);
     const details = await screen.findByTestId('selected-thought');
     expect(within(details).getByRole('heading', { name: 'Calmer after the walk' })).toBeInTheDocument();
     expect(useAppStore.getState().galaxyFocusId).toBeNull();
@@ -166,7 +192,7 @@ describe('Galaxy', () => {
   it('renders user text as text, never as HTML', async () => {
     await db.thoughts.add(thought('x', '<img src=x onerror="window.__pwned=1">', null, 1));
     const user = userEvent.setup();
-    render(<GalaxyPanel />);
+    render(<GalaxyPanel onNavigate={() => {}} />);
     const list = await openList(user);
     expect(within(list).getByText('<img src=x onerror="window.__pwned=1">')).toBeInTheDocument();
     expect(document.querySelector('img')).toBeNull();
@@ -180,7 +206,7 @@ describe('large galaxy', () => {
     );
     await db.thoughts.bulkAdd(many);
     const user = userEvent.setup();
-    render(<GalaxyPanel />);
+    render(<GalaxyPanel onNavigate={() => {}} />);
     expect(await screen.findByTestId('galaxy-canvas', {}, { timeout: 5000 })).toHaveAttribute('data-star-count', '2000');
     const list = await openList(user);
     expect(within(list).getAllByTestId('thought-item')).toHaveLength(30);

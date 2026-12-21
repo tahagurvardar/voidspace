@@ -150,6 +150,16 @@ test.describe('home & navigation', () => {
     await expect(page.getByTestId('focus-scene')).toBeVisible();
     await page.goto('/#archive'); // V2 links keep working
     await expect(page.getByRole('heading', { level: 1, name: 'Galaxy' })).toBeAttached();
+    await page.getByRole('link', { name: 'Skip to content' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('main')).toBeFocused();
+    await expect(page).toHaveURL(/\/#archive$/);
+    await page.getByRole('button', { name: 'Write a thought' }).click();
+    await expect(homeHeading(page)).toBeVisible();
+    await expect(page).toHaveURL(/\/$/);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/#archive$/);
+    await expect(page.getByRole('heading', { level: 1, name: 'Galaxy' })).toBeAttached();
   });
 
   test('is operable with the keyboard alone', async ({ page }) => {

@@ -323,6 +323,7 @@ export const GalaxyCanvas = forwardRef<GalaxyCanvasHandle, Props>(function Galax
 
   useEffect(() => () => {
     if (raf.current !== null) cancelAnimationFrame(raf.current);
+    raf.current = null;
   }, []);
 
   // Pointer interaction: pan, pinch, wheel zoom, tap to select, hover preview.

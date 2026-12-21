@@ -32,8 +32,10 @@ try {
     await page.goto(url.href);
     await page.waitForTimeout(800);
     await seedPage(page, syntheticDataset());
+    await page.reload();
     for (const hash of SCREENS) {
       await page.goto(`${url.href}${hash}`);
+      await page.locator(`[data-mode="${hash.slice(1) || 'home'}"]`).waitFor();
       await page.locator('#main h1').waitFor({ state: 'attached' });
       await page.waitForTimeout(700);
       const result = await page.evaluate(() => {

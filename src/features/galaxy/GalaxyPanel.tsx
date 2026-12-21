@@ -91,7 +91,7 @@ function GalaxyList({
   );
 }
 
-export function GalaxyPanel() {
+export function GalaxyPanel({ onNavigate }: { onNavigate: (mode: 'home') => void }) {
   const thoughts = useThoughts();
   const reducedMotion = useReducedMotion();
   const [view, setView] = useState<View>(readView);
@@ -100,7 +100,6 @@ export function GalaxyPanel() {
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(() => useAppStore.getState().galaxyFocusId);
   const consumeGalaxyFocus = useAppStore((s) => s.consumeGalaxyFocus);
-  const setMode = useAppStore((s) => s.setMode);
   const canvasRef = useRef<GalaxyCanvasHandle>(null);
   const searchId = useId();
   const helpId = useId();
@@ -144,9 +143,12 @@ export function GalaxyPanel() {
   const revealed = useRef(false);
   useEffect(() => {
     if (revealed.current || !selectedId || !layout.byId.has(selectedId)) return;
-    revealed.current = true;
     const id = selectedId;
-    requestAnimationFrame(() => canvasRef.current?.centerOn(id));
+    const frame = requestAnimationFrame(() => {
+      revealed.current = true;
+      canvasRef.current?.centerOn(id);
+    });
+    return () => cancelAnimationFrame(frame);
   }, [selectedId, layout]);
 
   const toggleCategory = (c: CategoryFilter) =>
@@ -225,7 +227,7 @@ export function GalaxyPanel() {
         <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6 text-center">
           <p className="font-display text-3xl text-ink">Your galaxy is waiting for its first star.</p>
           <p className="max-w-md text-sm text-ink-muted">Every thought you keep becomes a star here, grouped by category. Link thoughts to draw your own constellations.</p>
-          <button type="button" className="vs-btn vs-btn-primary" onClick={() => setMode('home')}>
+          <button type="button" className="vs-btn vs-btn-primary" onClick={() => onNavigate('home')}>
             Write a thought
           </button>
         </div>

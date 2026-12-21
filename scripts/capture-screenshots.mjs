@@ -14,6 +14,7 @@ const set = process.env.VOIDSPACE_SHOTS_SET ?? 'v3';
 const out = resolve(process.env.VOIDSPACE_SHOTS_OUT ?? `./screenshots-${set}`);
 const only = process.env.VOIDSPACE_SHOTS_ONLY?.split(',');
 const channel = process.env.PW_CHANNEL ?? 'msedge';
+const demo = syntheticDataset();
 
 const VIEWPORTS = (process.env.VOIDSPACE_SHOTS_VIEWPORTS ?? 'desktop-1920,desktop-1440,mobile-390')
   .split(',')
@@ -48,10 +49,23 @@ const SCENES = {
     },
   ],
   v3: [
-    { name: 'home', go: clickNav('home') },
-    { name: 'galaxy', go: clickNav('galaxy') },
+    {
+      name: 'home',
+      go: async (page) => {
+        await clickNav('home')(page);
+        await page.locator('[data-testid="core-anchor"][data-webgl-ready="true"]').waitFor();
+      },
+    },
+    {
+      name: 'galaxy',
+      go: async (page) => {
+        await clickNav('galaxy')(page);
+        await page.locator(`[data-testid="galaxy-canvas"][data-star-count="${demo.thoughts.length}"]`).waitFor();
+      },
+    },
     {
       name: 'galaxy-details',
+      ready: 'selected-thought',
       go: async (page) => {
         await clickNav('galaxy')(page);
         await page.getByRole('button', { name: 'List', exact: true }).click();
@@ -59,20 +73,27 @@ const SCENES = {
         await page.getByRole('button', { name: 'Map', exact: true }).click();
       },
     },
-    { name: 'galaxy-list', go: async (page) => { await clickNav('galaxy')(page); await page.getByRole('button', { name: 'List', exact: true }).click(); } },
-    { name: 'focus', go: clickNav('focus') },
-    { name: 'insights', go: clickNav('insights') },
-    { name: 'explore', go: hash('explore') },
-    { name: 'settings', go: async (page) => page.getByRole('button', { name: 'Settings', exact: true }).first().click() },
+    { name: 'galaxy-list', ready: 'galaxy-list', go: async (page) => { await clickNav('galaxy')(page); await page.getByRole('button', { name: 'List', exact: true }).click(); } },
+    { name: 'focus', ready: 'focus-scene', go: clickNav('focus') },
+    {
+      name: 'insights',
+      ready: 'session-table',
+      go: async (page) => {
+        await clickNav('insights')(page);
+        await page.getByRole('radio', { name: '7 days', exact: true }).click();
+      },
+    },
+    { name: 'explore', ready: 'orbit-canvas', go: hash('explore') },
+    { name: 'settings', ready: 'core-status', go: async (page) => page.getByRole('button', { name: 'Settings', exact: true }).first().click() },
   ],
 };
 
+await mkdir(out, { recursive: true });
 const browser = await chromium.launch({
   ...(channel === 'chromium' ? {} : { channel }),
   headless: true,
   args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
 });
-await mkdir(out, { recursive: true });
 try {
   for (const viewport of VIEWPORTS) {
     const context = await browser.newContext({
@@ -86,17 +107,24 @@ try {
     const page = await context.newPage();
     await page.goto(url.href);
     await page.waitForTimeout(1500);
-    await seedPage(page, syntheticDataset());
+    await seedPage(page, demo);
+    await page.reload();
     for (const scene of SCENES[set]) {
       if (only && !only.includes(scene.name)) continue;
       await page.goto(url.href);
       await page.waitForTimeout(1200);
       await scene.go(page);
+      if (scene.ready) await page.getByTestId(scene.ready).waitFor();
       await page.waitForTimeout(2600); // transitions, lazy chunks and a few rendered frames
       const file = join(out, `${set}-${scene.name}-${viewport.name}.png`);
-      await page.screenshot({ path: file });
+      await page.screenshot({ path: file, scale: 'css' });
       process.stdout.write(`${file}
 `);
+      if (set === 'v3' && scene.name === 'home') {
+        const sculpture = join(out, `v3-living-core-${viewport.name}.png`);
+        await page.getByTestId('core-anchor').screenshot({ path: sculpture, scale: 'css' });
+        process.stdout.write(`${sculpture}\n`);
+      }
     }
     await context.close();
   }

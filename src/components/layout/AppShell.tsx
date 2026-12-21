@@ -64,7 +64,7 @@ function ModePanel({ mode, onNavigate }: { mode: AppMode; onNavigate: (m: AppMod
     case 'home':
       return <HomePanel onNavigate={onNavigate} />;
     case 'galaxy':
-      return <GalaxyPanel />;
+      return <GalaxyPanel onNavigate={onNavigate} />;
     case 'focus':
       return <FocusPanel onNavigate={onNavigate} />;
     case 'insights':
@@ -121,7 +121,19 @@ export function AppShell() {
 
   // URL hash ⇄ mode.
   useEffect(() => {
-    const sync = () => setMode(modeFromHash(window.location.hash));
+    let routeState: unknown = window.history.state;
+    const sync = () => {
+      // A native hash navigation can create an entry without the router's
+      // history state. Every mode shares this route, so keep the existing state
+      // on that entry for subsequent Back/Forward traversal.
+      const currentState: unknown = window.history.state;
+      if (currentState === null && routeState !== null) {
+        window.history.replaceState(routeState, '');
+      } else {
+        routeState = currentState;
+      }
+      setMode(modeFromHash(window.location.hash));
+    };
     sync();
     window.addEventListener('popstate', sync);
     window.addEventListener('hashchange', sync);
@@ -195,6 +207,10 @@ export function AppShell() {
           <div className="vs-atmosphere" aria-hidden="true" />
           <a
             href="#main"
+            onClick={(event) => {
+              event.preventDefault();
+              document.getElementById('main')?.focus();
+            }}
             className="sr-only z-50 rounded-md bg-panel px-3 py-2 focus:not-sr-only focus:fixed focus:left-3 focus:top-3"
           >
             Skip to content
@@ -209,6 +225,7 @@ export function AppShell() {
 
           <main
             id="main"
+            tabIndex={-1}
             aria-label={MODES[mode].label}
             className={cn(
               'vs-scroll relative z-10 flex min-h-0 flex-1 flex-col overflow-x-hidden',

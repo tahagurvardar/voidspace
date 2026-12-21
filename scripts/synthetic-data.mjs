@@ -140,13 +140,17 @@ export async function seedPage(page, dataset) {
       if (!db) await new Promise((r) => setTimeout(r, 100));
     }
     if (!db) throw new Error('The app did not create its database in time.');
-    const stores = Object.keys(data).filter((name) => db.objectStoreNames.contains(name));
-    await new Promise((resolve, reject) => {
-      const tx = db.transaction(stores, 'readwrite');
-      for (const name of stores) for (const row of data[name]) tx.objectStore(name).put(row);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-    });
-    db.close();
+    const stores = Object.keys(data);
+    try {
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(stores, 'readwrite');
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error ?? new Error('Synthetic seed transaction aborted.'));
+        for (const name of stores) for (const row of data[name]) tx.objectStore(name).put(row);
+      });
+    } finally {
+      db.close();
+    }
   }, dataset);
 }
