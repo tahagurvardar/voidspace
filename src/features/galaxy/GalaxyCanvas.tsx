@@ -14,14 +14,40 @@ const CLUSTER_COLOR: Record<ClusterId, string> = {
   none: '#dfe3f6',
 };
 
-/** Deterministic background dust: (u, v, alpha) triples in unit screen space. */
-const DUST = (() => {
-  let seed = 9;
-  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  const out: number[] = [];
-  for (let i = 0; i < 260; i++) out.push(rnd(), rnd(), 0.12 + rnd() * 0.4);
+/**
+ * Deterministic decorative star field: (u, v, alpha, size) in unit screen
+ * space. Two layers with different parallax give depth. Decorative stars are
+ * at most two pixels, neutral in colour and never glow, so they cannot be
+ * mistaken for thoughts.
+ */
+function starField(count: number, seed: number, minSize: number, maxSize: number, minAlpha: number, maxAlpha: number): Float32Array {
+  let s = seed;
+  const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  const out = new Float32Array(count * 4);
+  for (let i = 0; i < count; i++) {
+    out[i * 4] = rnd();
+    out[i * 4 + 1] = rnd();
+    out[i * 4 + 2] = minAlpha + rnd() * (maxAlpha - minAlpha);
+    out[i * 4 + 3] = minSize + rnd() * (maxSize - minSize);
+  }
   return out;
-})();
+}
+const FAR_DUST = starField(460, 9, 0.7, 1.1, 0.08, 0.38);
+const NEAR_DUST = starField(70, 31, 1.2, 1.9, 0.25, 0.6);
+const DUST_LAYERS = [
+  { stars: FAR_DUST, parallax: 0.05, color: '210, 214, 255' },
+  { stars: NEAR_DUST, parallax: 0.16, color: '226, 230, 255' },
+] as const;
+
+/** Restrained nebula washes, anchored to the map with slow parallax: (u, v, radius factor, colour, alpha). */
+const NEBULAE = [
+  { u: 0.28, v: 0.32, r: 0.55, rgb: '136, 107, 255', a: 0.075 },
+  { u: 0.76, v: 0.62, r: 0.5, rgb: '120, 223, 255', a: 0.05 },
+  { u: 0.55, v: 0.9, r: 0.42, rgb: '185, 162, 255', a: 0.045 },
+] as const;
+
+/** Above this many explicit links, lines use flat colour instead of per-line gradients. */
+const GRADIENT_EDGE_LIMIT = 400;
 
 const MIN_ZOOM = 0.12;
 const MAX_ZOOM = 4;
@@ -59,9 +85,12 @@ function makeSprite(color: string): HTMLCanvasElement | null {
   const g = c.getContext('2d');
   if (!g) return null;
   const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-  grad.addColorStop(0, color);
-  grad.addColorStop(0.18, `${color}cc`);
-  grad.addColorStop(0.45, `${color}33`);
+  // Hot centre, coloured corona, long faint falloff.
+  grad.addColorStop(0, '#ffffff');
+  grad.addColorStop(0.1, color);
+  grad.addColorStop(0.24, `${color}b0`);
+  grad.addColorStop(0.5, `${color}2e`);
+  grad.addColorStop(0.75, `${color}0c`);
   grad.addColorStop(1, `${color}00`);
   g.fillStyle = grad;
   g.fillRect(0, 0, 64, 64);
@@ -105,51 +134,55 @@ export const GalaxyCanvas = forwardRef<GalaxyCanvasHandle, Props>(function Galax
     const sy = (y: number) => (y - cam.y) * cam.zoom + h / 2;
     const margin = 40;
     const visible = (x: number, y: number) => x > -margin && x < w + margin && y > -margin && y < h + margin;
-    const scale = Math.pow(cam.zoom, 0.6);
+    // Stars grow sub-linearly with zoom so a zoomed-out map stays legible.
+    const scale = Math.pow(cam.zoom, 0.6) * 1.2;
     const lod = L.nodes.length > LOD_THRESHOLD && cam.zoom < 0.45;
     const isMatch = (id: string) => !M || M.has(id);
 
-    // Background dust in screen space with slow parallax: depth without data.
-    const px = cam.x * cam.zoom * 0.12;
-    const py = cam.y * cam.zoom * 0.12;
-    for (let i = 0; i < DUST.length; i += 3) {
-      const x = (((DUST[i]! * w - px) % w) + w) % w;
-      const y = (((DUST[i + 1]! * h - py) % h) + h) % h;
-      ctx.fillStyle = `rgba(210, 214, 255, ${DUST[i + 2]})`;
-      ctx.fillRect(x, y, 1, 1);
+    // Decorative background in screen space with slow parallax: depth without data.
+    const span = Math.max(w, h);
+    for (const n of NEBULAE) {
+      const x = n.u * w - cam.x * cam.zoom * 0.08;
+      const y = n.v * h - cam.y * cam.zoom * 0.08;
+      const r = n.r * span;
+      const grad = ctx.createRadialGradient(x, y, 0, x, y, r);
+      grad.addColorStop(0, `rgba(${n.rgb}, ${n.a})`);
+      grad.addColorStop(0.55, `rgba(${n.rgb}, ${n.a * 0.35})`);
+      grad.addColorStop(1, `rgba(${n.rgb}, 0)`);
+      ctx.fillStyle = grad;
+      ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+    for (const layer of DUST_LAYERS) {
+      const px = cam.x * cam.zoom * layer.parallax;
+      const py = cam.y * cam.zoom * layer.parallax;
+      const d = layer.stars;
+      for (let i = 0; i < d.length; i += 4) {
+        const x = (((d[i]! * w - px) % w) + w) % w;
+        const y = (((d[i + 1]! * h - py) % h) + h) % h;
+        const size = d[i + 3]!;
+        ctx.fillStyle = `rgba(${layer.color}, ${d[i + 2]})`;
+        ctx.fillRect(x, y, size, size);
+      }
     }
 
     // Soft nebula behind each category cluster (the colour key of the map).
     for (const c of L.clusters) {
       const x = sx(c.x);
       const y = sy(c.y);
-      const r = Math.max(40, c.radius * cam.zoom * 1.7);
+      const r = Math.max(56, c.radius * cam.zoom * 2.1);
       if (x + r < 0 || x - r > w || y + r < 0 || y - r > h) continue;
       const grad = ctx.createRadialGradient(x, y, 0, x, y, r);
-      grad.addColorStop(0, `${CLUSTER_COLOR[c.id]}24`);
-      grad.addColorStop(0.5, `${CLUSTER_COLOR[c.id]}0d`);
+      grad.addColorStop(0, `${CLUSTER_COLOR[c.id]}30`);
+      grad.addColorStop(0.35, `${CLUSTER_COLOR[c.id]}17`);
+      grad.addColorStop(0.7, `${CLUSTER_COLOR[c.id]}07`);
       grad.addColorStop(1, `${CLUSTER_COLOR[c.id]}00`);
       ctx.fillStyle = grad;
       ctx.fillRect(x - r, y - r, r * 2, r * 2);
     }
 
-    // Cluster labels (only when the clusters are distinguishable).
-    if (cam.zoom > 0.22) {
-      ctx.font = '500 12px var(--font-inter), system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.letterSpacing = '0.12em';
-      for (const c of L.clusters) {
-        const x = sx(c.x);
-        const y = sy(c.y - c.radius) - 14;
-        if (!visible(x, y)) continue;
-        ctx.fillStyle = 'rgba(166, 173, 200, 0.75)';
-        ctx.fillText(`${c.label.toUpperCase()}  ${c.count}`, x, y);
-      }
-      ctx.letterSpacing = '0px';
-    }
-
-    // Constellation lines: explicit relationships only.
-    ctx.lineWidth = 1;
+    // Constellation lines: explicit relationships only. A wide faint pass gives
+    // them light; the fine pass carries a gradient between the two categories.
+    const gradients = E.length <= GRADIENT_EDGE_LIMIT;
     for (const [a, b] of E) {
       const na = L.byId.get(a);
       const nb = L.byId.get(b);
@@ -161,11 +194,28 @@ export const GalaxyCanvas = forwardRef<GalaxyCanvasHandle, Props>(function Galax
       if (!visible(x1, y1) && !visible(x2, y2)) continue;
       const highlighted = sel === a || sel === b;
       const dim = !isMatch(a) || !isMatch(b);
-      ctx.strokeStyle = highlighted ? 'rgba(203, 188, 255, 0.85)' : dim ? 'rgba(185, 162, 255, 0.08)' : 'rgba(185, 162, 255, 0.32)';
       ctx.beginPath();
       ctx.moveTo(x1, y1);
       ctx.lineTo(x2, y2);
+      if (dim) {
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = 'rgba(185, 162, 255, 0.08)';
+        ctx.stroke();
+        continue;
+      }
+      ctx.lineWidth = highlighted ? 5 : 3;
+      ctx.strokeStyle = highlighted ? 'rgba(203, 188, 255, 0.16)' : 'rgba(185, 162, 255, 0.06)';
       ctx.stroke();
+      ctx.lineWidth = highlighted ? 1.6 : 1.1;
+      ctx.globalAlpha = highlighted ? 0.95 : 0.55;
+      if (gradients && na.cluster !== nb.cluster) {
+        const grad = ctx.createLinearGradient(x1, y1, x2, y2);
+        grad.addColorStop(0, CLUSTER_COLOR[na.cluster]);
+        grad.addColorStop(1, CLUSTER_COLOR[nb.cluster]);
+        ctx.strokeStyle = grad;
+      } else ctx.strokeStyle = CLUSTER_COLOR[na.cluster];
+      ctx.stroke();
+      ctx.globalAlpha = 1;
     }
 
     // Stars.
@@ -186,11 +236,11 @@ export const GalaxyCanvas = forwardRef<GalaxyCanvasHandle, Props>(function Galax
         sprite = makeSprite(CLUSTER_COLOR[n.cluster]);
         sprites.current.set(n.cluster, sprite);
       }
-      const g = r * 4.2;
+      const g = r * (n.id === sel ? 6.4 : 4.6);
       if (sprite) ctx.drawImage(sprite, x - g, y - g, g * 2, g * 2);
-      ctx.fillStyle = '#f6f4ff';
+      ctx.fillStyle = '#f8f7ff';
       ctx.beginPath();
-      ctx.arc(x, y, r * 0.55, 0, Math.PI * 2);
+      ctx.arc(x, y, r * 0.6, 0, Math.PI * 2);
       ctx.fill();
       if (n.favorite && match) {
         ctx.strokeStyle = 'rgba(246, 244, 255, 0.7)';
@@ -217,8 +267,57 @@ export const GalaxyCanvas = forwardRef<GalaxyCanvasHandle, Props>(function Galax
       ctx.arc(x, y, Math.max(6, n.r * scale * 2.4) + extra, 0, Math.PI * 2);
       ctx.stroke();
     };
-    ring(hoverRef.current !== sel ? hoverRef.current : null, 'rgba(203, 188, 255, 0.5)', 1, 0);
-    ring(sel, 'rgba(203, 188, 255, 0.95)', 1.5, 2);
+    ring(hoverRef.current !== sel ? hoverRef.current : null, 'rgba(203, 188, 255, 0.6)', 1, 0);
+    ring(sel, 'rgba(214, 202, 255, 0.95)', 1.5, 2);
+    ring(sel, 'rgba(185, 162, 255, 0.28)', 1, 9);
+    // Observatory reticle: four short ticks make the selection readable at any zoom.
+    const selected = sel ? L.byId.get(sel) : null;
+    if (selected) {
+      const x = sx(selected.x);
+      const y = sy(selected.y);
+      const inner = Math.max(6, selected.r * scale * 2.4) + 12;
+      ctx.strokeStyle = 'rgba(214, 202, 255, 0.8)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+        ctx.moveTo(x + dx * inner, y + dy * inner);
+        ctx.lineTo(x + dx * (inner + 7), y + dy * (inner + 7));
+      }
+      ctx.stroke();
+    }
+
+    // Cluster labels last, so stars and lines never cover them (only when clusters are distinguishable).
+    if (cam.zoom > 0.22) {
+      ctx.textAlign = 'center';
+      ctx.letterSpacing = '0.16em';
+      ctx.shadowColor = 'rgba(5, 8, 17, 0.95)';
+      ctx.shadowBlur = 8;
+      for (const c of L.clusters) {
+        const x = sx(c.x);
+        const y = sy(c.y - c.radius) - 16;
+        if (!visible(x, y)) continue;
+        const label = c.label.toUpperCase();
+        const count = String(c.count);
+        ctx.font = '600 13px var(--font-inter), system-ui, sans-serif';
+        const lw = ctx.measureText(label).width;
+        ctx.font = '500 12px var(--font-inter), system-ui, sans-serif';
+        const cw = ctx.measureText(count).width;
+        const left = x - (lw + 8 + cw) / 2;
+        ctx.textAlign = 'left';
+        ctx.font = '600 13px var(--font-inter), system-ui, sans-serif';
+        ctx.fillStyle = CLUSTER_COLOR[c.id];
+        ctx.globalAlpha = 0.92;
+        ctx.fillText(label, left, y);
+        ctx.font = '500 12px var(--font-inter), system-ui, sans-serif';
+        ctx.fillStyle = '#a6adc8';
+        ctx.globalAlpha = 0.85;
+        ctx.fillText(count, left + lw + 8, y);
+        ctx.globalAlpha = 1;
+      }
+      ctx.shadowBlur = 0;
+      ctx.shadowColor = 'transparent';
+      ctx.letterSpacing = '0px';
+    }
   }, []);
 
   const schedule = useCallback(() => {

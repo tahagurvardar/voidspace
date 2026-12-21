@@ -270,6 +270,23 @@ test.describe('thoughts & galaxy persistence', () => {
     // A drag pans; it never selects.
     await expect(page.getByTestId('selected-thought')).toHaveCount(0);
   });
+
+  test('every Galaxy filter is fully visible and usable without scrolling the toolbar', async ({ page }) => {
+    await page.goto('/');
+    await saveThought(page, 'A filtered star');
+    await page.getByTestId('nav-galaxy').filter({ visible: true }).first().click();
+    const filters = page.getByTestId('galaxy-filters').getByRole('button');
+    await expect(filters).toHaveCount(6);
+    const viewport = page.viewportSize()!;
+    for (const filter of await filters.all()) {
+      const box = (await filter.boundingBox())!;
+      expect(box.x, 'filter starts inside the viewport').toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width, 'filter ends inside the viewport').toBeLessThanOrEqual(viewport.width);
+      expect(box.height, 'filter remains a usable touch target').toBeGreaterThanOrEqual(32);
+    }
+    await page.getByTestId('galaxy-filters').getByRole('button', { name: 'Favorites' }).click();
+    await expect(page.getByTestId('galaxy-filters').getByRole('button', { name: 'Favorites' })).toHaveAttribute('aria-pressed', 'true');
+  });
 });
 
 test.describe('focus timer', () => {

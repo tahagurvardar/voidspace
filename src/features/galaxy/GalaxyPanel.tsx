@@ -184,7 +184,7 @@ export function GalaxyPanel({ onNavigate }: { onNavigate: (mode: 'home') => void
             disabled={empty}
           />
         </div>
-        <div className="order-3 -mx-1 flex w-full max-w-full items-center gap-1.5 overflow-x-auto px-1 py-1 lg:order-2 lg:w-auto lg:flex-1" role="group" aria-label="Filter by category">
+        <div className="order-3 -mx-1 flex w-full max-w-full flex-wrap items-center gap-1.5 px-1 py-1 lg:order-2 lg:w-auto lg:flex-1" role="group" aria-label="Filter by category" data-testid="galaxy-filters">
           {CATEGORY_OPTIONS.map((c) => {
             const id: CategoryFilter = c.id ?? 'none';
             return (
