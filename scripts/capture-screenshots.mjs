@@ -1,7 +1,7 @@
 // Captures authentic screenshots of a locally running production build, seeded
 // with synthetic demonstration data in an isolated, ephemeral browser context.
 //
-//   VOIDSPACE_SHOTS_URL=http://localhost:3210 VOIDSPACE_SHOTS_SET=v3 \
+//   VOIDSPACE_SHOTS_URL=http://localhost:3210 VOIDSPACE_SHOTS_SET=v31 \
 //   VOIDSPACE_SHOTS_OUT=../voidspace-portfolio-assets/v3 node scripts/capture-screenshots.mjs
 import { chromium } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
@@ -10,7 +10,7 @@ import { syntheticDataset, seedPage } from './synthetic-data.mjs';
 
 const url = new URL(process.env.VOIDSPACE_SHOTS_URL ?? 'http://localhost:3210');
 if (!['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)) throw new Error('Local instances only.');
-const set = process.env.VOIDSPACE_SHOTS_SET ?? 'v3';
+const set = process.env.VOIDSPACE_SHOTS_SET ?? 'v31';
 const out = resolve(process.env.VOIDSPACE_SHOTS_OUT ?? `./screenshots-${set}`);
 const only = process.env.VOIDSPACE_SHOTS_ONLY?.split(',');
 const channel = process.env.PW_CHANNEL ?? 'msedge';
@@ -88,6 +88,35 @@ const SCENES = {
   ],
 };
 
+// V3.1 uses the V3 screens, then a separate Living Core pass (below).
+SCENES.v31 = SCENES.v3;
+
+/**
+ * Living Core: the rendered sculpture alone. Graphics are set to Standard in
+ * Settings (a user-facing option), and every other interface element is made
+ * invisible so the crop contains no inputs, buttons or navigation.
+ */
+async function captureLivingCore(page, viewport) {
+  await page.goto(url.href);
+  await page.waitForTimeout(1200);
+  await page.getByRole('button', { name: 'Settings', exact: true }).first().click();
+  await page.locator('label').filter({ hasText: /^Standard$/ }).first().click();
+  await page.keyboard.press('Escape');
+  await page.goto('about:blank');
+  await page.goto(url.href);
+  await page.locator('[data-testid="core-anchor"][data-webgl-ready="true"]').waitFor();
+  await page.waitForTimeout(3500);
+  const style = await page.addStyleTag({
+    content: `body * { visibility: hidden !important; }
+      [data-testid="core-anchor"], [data-testid="core-anchor"] * { visibility: visible !important; }`,
+  });
+  const file = join(out, `${set}-living-core-${viewport.name}.png`);
+  await page.getByTestId('core-anchor').screenshot({ path: file, scale: 'css' });
+  await style.evaluate((el) => el.remove());
+  process.stdout.write(`${file}
+`);
+}
+
 await mkdir(out, { recursive: true });
 const browser = await chromium.launch({
   ...(channel === 'chromium' ? {} : { channel }),
@@ -126,6 +155,7 @@ try {
         process.stdout.write(`${sculpture}\n`);
       }
     }
+    if (set === 'v31' && (!only || only.includes('living-core'))) await captureLivingCore(page, viewport);
     await context.close();
   }
 } finally {

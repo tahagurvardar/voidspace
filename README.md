@@ -1,4 +1,4 @@
-# VOIDSPACE V3
+# VOIDSPACE V3.1
 
 VOIDSPACE is a local-first web app for capturing thoughts, focusing, and reviewing personal activity. Save a thought from Home or release it without storing it. Organise saved thoughts in Galaxy, use Focus for timed sessions and breaks, and use Insights to see patterns in your own data. Explore includes Orbit Lab and Echo Waves.
 
