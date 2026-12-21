@@ -154,7 +154,7 @@ export function FocusPanel({ onNavigate }: { onNavigate: (m: AppMode) => void })
       data-testid="focus-scene"
       data-kind={kind}
     >
-      <FocusSky />
+      <FocusSky calm={timer.status === 'running'} />
       <h1 id={headingId} tabIndex={-1} className="sr-only">
         Focus
       </h1>
@@ -208,25 +208,43 @@ export function FocusPanel({ onNavigate }: { onNavigate: (m: AppMode) => void })
                 </radialGradient>
               </defs>
               <circle cx="100" cy="100" r={R} fill={`url(#${gradientId}-fill)`} />
+              <circle cx="100" cy="100" r={R - 7} fill="none" stroke="rgb(185 162 255 / 0.07)" strokeWidth="0.5" />
               <circle cx="100" cy="100" r={R} fill="none" className="focus-ring-track" strokeWidth="0.9" />
-              <circle
-                cx="100"
-                cy="100"
-                r={R}
-                fill="none"
-                stroke={`url(#${gradientId})`}
-                strokeWidth="1.3"
-                strokeLinecap="round"
-                strokeDasharray={C}
-                strokeDashoffset={C * (1 - pct)}
-                transform="rotate(-90 100 100)"
-                style={{ filter: 'drop-shadow(0 0 3px rgb(170 150 255 / 0.85))' }}
-              />
-              {(timer.status === 'running' || timer.status === 'paused') && (
-                <g style={{ filter: 'drop-shadow(0 0 5px rgb(200 190 255 / 0.95))' }}>
-                  <circle cx={dot.x} cy={dot.y} r="3.4" fill="#e9e4ff" />
-                </g>
-              )}
+              <g className="focus-ring-arc" opacity={timer.status === 'paused' ? 0.55 : 1} data-testid="focus-ring" data-progress={pct.toFixed(3)}>
+                {/* A wide, faint pass under the crisp stroke gives restrained light without a heavy blur. */}
+                <circle
+                  cx="100"
+                  cy="100"
+                  r={R}
+                  fill="none"
+                  stroke={`url(#${gradientId})`}
+                  strokeWidth="4.5"
+                  strokeLinecap="round"
+                  strokeDasharray={C}
+                  strokeDashoffset={C * (1 - pct)}
+                  transform="rotate(-90 100 100)"
+                  opacity="0.18"
+                />
+                <circle
+                  cx="100"
+                  cy="100"
+                  r={R}
+                  fill="none"
+                  stroke={`url(#${gradientId})`}
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                  strokeDasharray={C}
+                  strokeDashoffset={C * (1 - pct)}
+                  transform="rotate(-90 100 100)"
+                  style={{ filter: 'drop-shadow(0 0 2.5px rgb(170 150 255 / 0.8))' }}
+                />
+                {(timer.status === 'running' || timer.status === 'paused') && (
+                  <g style={{ filter: 'drop-shadow(0 0 5px rgb(200 190 255 / 0.95))' }}>
+                    <circle cx={dot.x} cy={dot.y} r="5.5" fill="rgb(200 190 255 / 0.18)" />
+                    <circle cx={dot.x} cy={dot.y} r="3" fill="#f1eeff" />
+                  </g>
+                )}
+              </g>
             </svg>
 
             <div className="relative flex flex-col items-center gap-3 text-center">

@@ -475,43 +475,20 @@
     linear-gradient(180deg, #04070f 0%, #070c1c 60%, #0a1230 100%);
 }
 
-/* Planetary horizon: a huge disc whose top edge forms the curved limb. */
-.focus-planet {
-  position: absolute;
-  left: 50%;
-  width: max(180vw, 1600px);
-  aspect-ratio: 1;
-  transform: translateX(-50%);
-  top: calc(100% - var(--horizon, 15dvh));
-  border-radius: 50%;
-  background:
-    radial-gradient(closest-side at 50% 50%, #050916 92%, transparent 100%),
-    radial-gradient(farthest-side at 50% 0%, rgb(90 120 255 / 0.5), transparent 30%);
-  box-shadow:
-    0 -2px 0 0 rgb(150 190 255 / 0.65),
-    0 -10px 40px 0 rgb(110 140 255 / 0.45),
-    0 -40px 120px 10px rgb(100 90 230 / 0.28),
-    inset 0 30px 80px -20px rgb(120 160 255 / 0.35);
+/* The planetary horizon is painted on the sky canvas (FocusSky). It dims a
+   little during an active session so the timer holds attention. */
+.focus-sky-canvas {
+  transition: opacity 1600ms var(--ease-out-soft);
 }
-.focus-planet::after {
-  /* Faint surface texture near the limb. */
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  background: radial-gradient(farthest-side at 50% 0%, rgb(160 200 255 / 0.12), transparent 12%);
+[data-reduced-motion='true'] .focus-sky-canvas {
+  transition: none;
 }
 
 .focus-ring-track {
   stroke: rgb(185 162 255 / 0.18);
 }
-.focus-ring-progress {
-  stroke: url(#focus-ring-gradient);
-  filter: drop-shadow(0 0 6px rgb(160 140 255 / 0.7));
-  transition: stroke-dashoffset 900ms linear;
-}
-[data-reduced-motion='true'] .focus-ring-progress {
-  transition: none;
+.focus-ring-arc {
+  transition: opacity 600ms var(--ease-out-soft);
 }
 
 /* ───────────── Reduced motion ───────────── */
