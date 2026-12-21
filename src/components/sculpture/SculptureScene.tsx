@@ -6,14 +6,25 @@ import * as THREE from 'three';
 import { coreStore } from '@/store/coreStore';
 import { FrameBudget } from '@/lib/utils/frameBudget';
 import { AdaptiveQuality, type SculptureProfile } from '@/lib/graphics/quality';
-import { createDust, createKnotAttributes, createOrbitAttributes, damp, pulseAt } from './sculptureGeometry';
-import { dustVertex, knotVertex, orbitVertex, pointFragment } from './sculptureShaders';
+import { createDust, createGlowAttributes, createKnotAttributes, createOrbitAttributes, createStrandLines, damp, pulseAt } from './sculptureGeometry';
+import {
+  dustVertex,
+  glowFragment,
+  glowVertex,
+  knotFragment,
+  knotVertex,
+  lineFragment,
+  orbitVertex,
+  pointFragment,
+  strandVertex,
+} from './sculptureShaders';
 
 /**
- * The home sculpture: a flowing (2,3) torus-knot ribbon of luminous particles,
- * two fine orbits with trailing particles and a sparse dust field.
+ * The home sculpture: a flowing (2,3) torus-knot ribbon of luminous strands
+ * (fine lines with particles travelling along them), a soft glow along its
+ * centre line, two fine orbits with trailing particles and a sparse dust field.
  *
- * Five draw calls in total. All motion happens in vertex shaders driven by a
+ * Seven draw calls in total. All motion happens in vertex shaders driven by a
  * handful of uniforms; React never re-renders per frame. The canvas lives
  * inside its own container and is unmounted (releasing the WebGL context)
  * whenever Home is not shown.
@@ -39,6 +50,8 @@ function Sculpture({ profile, adaptive }: { profile: SculptureProfile; adaptive:
   const group = useRef<THREE.Group>(null);
   const knotPoints = useRef<THREE.Points>(null);
   const knotMat = useRef<THREE.ShaderMaterial>(null);
+  const glowMat = useRef<THREE.ShaderMaterial>(null);
+  const strandMat = useRef<THREE.ShaderMaterial>(null);
   const orbitMats = useRef<Array<THREE.ShaderMaterial | null>>([]);
   const dustMat = useRef<THREE.ShaderMaterial>(null);
   const viewport = useThree((s) => s.size);
@@ -51,6 +64,18 @@ function Sculpture({ profile, adaptive }: { profile: SculptureProfile; adaptive:
     geometry.setDrawRange(0, Math.floor(profile.particles * profile.startFraction));
     return geometry;
   }, [profile.particles, profile.startFraction]);
+
+  const glow = useMemo(() => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(createGlowAttributes(profile.glow), 3));
+    return g;
+  }, [profile.glow]);
+
+  const strands = useMemo(() => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(createStrandLines(profile.strandSegments), 3));
+    return g;
+  }, [profile.strandSegments]);
 
   const orbitGeometries = useMemo(
     () =>
@@ -83,11 +108,13 @@ function Sculpture({ profile, adaptive }: { profile: SculptureProfile; adaptive:
   useEffect(
     () => () => {
       knot.dispose();
+      glow.dispose();
+      strands.dispose();
       dust.dispose();
       orbitGeometries.forEach((g) => g.dispose());
       orbitLines.forEach((g) => g.dispose());
     },
-    [knot, dust, orbitGeometries, orbitLines],
+    [knot, glow, strands, dust, orbitGeometries, orbitLines],
   );
 
   const knotUniforms = useMemo(
@@ -100,6 +127,14 @@ function Sculpture({ profile, adaptive }: { profile: SculptureProfile; adaptive:
       uPixelRatio: { value: 1 },
       uDim: { value: 0 },
     }),
+    [],
+  );
+  const strandUniforms = useMemo(
+    () => ({ uTime: { value: 0 }, uFlow: { value: 0.045 }, uPulse: { value: 0 }, uPulseFront: { value: 0 }, uDim: { value: 0 }, uOpacity: { value: 0.3 } }),
+    [],
+  );
+  const glowUniforms = useMemo(
+    () => ({ uTime: { value: 0 }, uFlow: { value: 0.045 }, uSize: { value: 440 }, uPixelRatio: { value: 1 }, uPulse: { value: 0 } }),
     [],
   );
   const orbitUniforms = useMemo(
@@ -155,8 +190,24 @@ function Sculpture({ profile, adaptive }: { profile: SculptureProfile; adaptive:
       ku.uPulse!.value = pulse.intensity;
       ku.uPulseFront!.value = pulse.front;
       ku.uPixelRatio!.value = pr;
-      ku.uSize!.value = 21 * sizeScale;
+      ku.uSize!.value = 24 * sizeScale;
       ku.uDim!.value = L.dim;
+    }
+    const su = strandMat.current?.uniforms;
+    if (su) {
+      su.uTime!.value = t;
+      su.uFlow!.value = L.flow;
+      su.uPulse!.value = pulse.intensity;
+      su.uPulseFront!.value = pulse.front;
+      su.uDim!.value = L.dim;
+    }
+    const gu = glowMat.current?.uniforms;
+    if (gu) {
+      gu.uTime!.value = t;
+      gu.uFlow!.value = L.flow;
+      gu.uPixelRatio!.value = pr;
+      gu.uSize!.value = 440 * sizeScale;
+      gu.uPulse!.value = pulse.intensity;
     }
     for (const m of orbitMats.current) {
       if (!m) continue;
@@ -174,11 +225,33 @@ function Sculpture({ profile, adaptive }: { profile: SculptureProfile; adaptive:
   return (
     <group>
       <group ref={group}>
+        <points geometry={glow} frustumCulled={false}>
+          <shaderMaterial
+            ref={glowMat}
+            vertexShader={glowVertex}
+            fragmentShader={glowFragment}
+            uniforms={glowUniforms}
+            transparent
+            depthWrite={false}
+            blending={THREE.AdditiveBlending}
+          />
+        </points>
+        <lineSegments geometry={strands} frustumCulled={false}>
+          <shaderMaterial
+            ref={strandMat}
+            vertexShader={strandVertex}
+            fragmentShader={lineFragment}
+            uniforms={strandUniforms}
+            transparent
+            depthWrite={false}
+            blending={THREE.AdditiveBlending}
+          />
+        </lineSegments>
         <points ref={knotPoints} geometry={knot} frustumCulled={false}>
           <shaderMaterial
             ref={knotMat}
             vertexShader={knotVertex}
-            fragmentShader={pointFragment}
+            fragmentShader={knotFragment}
             uniforms={knotUniforms}
             transparent
             depthWrite={false}
@@ -189,7 +262,7 @@ function Sculpture({ profile, adaptive }: { profile: SculptureProfile; adaptive:
       {ORBITS.map((o, i) => (
         <group key={i} rotation={o.tilt}>
           <lineLoop geometry={orbitLines[i]}>
-            <lineBasicMaterial color={o.color} transparent opacity={0.16} depthWrite={false} />
+            <lineBasicMaterial color={o.color} transparent opacity={0.24} depthWrite={false} />
           </lineLoop>
           <points geometry={orbitGeometries[i]} frustumCulled={false}>
             <shaderMaterial

@@ -11,9 +11,17 @@
 export const KNOT_P = 2;
 export const KNOT_Q = 3;
 export const KNOT_TUBE = 0.42;
-/** Filaments: particles concentrated on these cross-section angles read as fine luminous threads. */
-export const FILAMENTS = 14;
+/** Strands: parallel luminous threads running along the ribbon surface. */
+export const FILAMENTS = 26;
+/** Ribbon cross-section half-extents (normal, binormal); mirrored in the vertex shader. */
+export const RIBBON_WIDTH = 0.31;
+export const RIBBON_HEIGHT = 0.13;
+/** Integer number of half-twists of the ribbon over one loop, so strands join seamlessly. */
+export const RIBBON_TWIST = 1;
+/** Halo particles sit just outside the ribbon, up to this radial factor. */
+export const HALO_MAX = 1.55;
 const TAU = Math.PI * 2;
+const GOLDEN = 0.6180339887498949;
 
 export function mulberry32(seed: number): () => number {
   let s = seed >>> 0;
@@ -33,31 +41,56 @@ export function knotPoint(t: number): [number, number, number] {
 }
 
 export interface KnotAttributes {
-  /** xyz = (phi, crossSectionAngle, radial 0..1) — parameters, not positions. */
+  /** xyz = (phi, crossSectionAngle, radial) — parameters, not positions. */
   params: Float32Array;
   seeds: Float32Array;
 }
 
+export type KnotParticleKind = 'strand' | 'interior' | 'halo';
+
+/** Classifies a particle by its radial parameter; the vertex shader uses the same thresholds. */
+export function knotParticleKind(radial: number): KnotParticleKind {
+  if (radial < 0.96) return 'interior';
+  if (radial <= 1.04) return 'strand';
+  return 'halo';
+}
+
 /**
- * The first `count * fraction` particles form a representative subset at any
- * fraction (they are interleaved, not grouped), so the adaptive renderer can
- * shrink the draw range without visible holes.
+ * Particle layout. Of every 20 particles, 15 sit on one of the `FILAMENTS`
+ * strands, 3 fill the ribbon interior and 2 form a faint halo around it.
+ *
+ * Strand particles are spaced along the knot by the golden-ratio sequence, so
+ * each strand reads as a continuous beaded thread rather than random dust, and
+ * every strand flows at one shared speed in the shader, so the spacing holds
+ * over time. Because the sequence is low-discrepancy and the kinds are
+ * interleaved, the first `count * fraction` particles still cover the whole
+ * knot at any fraction and the adaptive renderer can shrink the draw range
+ * without visible holes.
  */
 export function createKnotAttributes(count: number, seed = 11): KnotAttributes {
   const rnd = mulberry32(seed);
   const params = new Float32Array(count * 3);
   const seeds = new Float32Array(count);
+  const perStrand = new Uint32Array(FILAMENTS);
+  const strandPhase = Array.from({ length: FILAMENTS }, () => rnd());
+  let fill = 0;
   for (let i = 0; i < count; i++) {
-    const phi = rnd() * TAU;
+    const slot = i % 20;
+    let phi: number;
     let angle: number;
     let radial: number;
-    if (rnd() < 0.72) {
-      const filament = Math.floor(rnd() * FILAMENTS);
-      angle = (filament / FILAMENTS) * TAU + (rnd() - 0.5) * 0.06;
-      radial = 1 + (rnd() - 0.5) * 0.05;
+    if (slot < 15) {
+      // Visit strands in a stride that is coprime with FILAMENTS, so a prefix touches all of them.
+      const strand = (Math.floor(i / 20) * 15 + slot) * 7 % FILAMENTS;
+      const k = perStrand[strand]!++;
+      phi = ((k * GOLDEN + strandPhase[strand]!) % 1) * TAU;
+      angle = (strand / FILAMENTS) * TAU + (rnd() - 0.5) * 0.02;
+      radial = 1 + (rnd() - 0.5) * 0.03;
     } else {
+      const k = fill++;
+      phi = ((k * GOLDEN + 0.37) % 1) * TAU;
       angle = rnd() * TAU;
-      radial = Math.sqrt(rnd()) * 0.95;
+      radial = slot < 18 ? Math.sqrt(rnd()) * 0.9 : 1.08 + rnd() * (HALO_MAX - 1.08);
     }
     params[i * 3] = phi;
     params[i * 3 + 1] = angle;
@@ -65,6 +98,37 @@ export function createKnotAttributes(count: number, seed = 11): KnotAttributes {
     seeds[i] = rnd();
   }
   return { params, seeds };
+}
+
+/**
+ * Strand lines as segment pairs: `segments` straight pieces per strand, each
+ * vertex = (phi, baseAngle, 1). Mirrors the strand angles used by the particles.
+ */
+export function createStrandLines(segments: number): Float32Array {
+  const data = new Float32Array(FILAMENTS * segments * 2 * 3);
+  let i = 0;
+  for (let s = 0; s < FILAMENTS; s++) {
+    const angle = (s / FILAMENTS) * TAU;
+    for (let k = 0; k < segments; k++) {
+      for (const end of [k, k + 1]) {
+        data[i++] = (end / segments) * TAU;
+        data[i++] = angle;
+        data[i++] = 1;
+      }
+    }
+  }
+  return data;
+}
+
+/** Soft glow sprites along the centre line: a cheap stand-in for bloom. */
+export function createGlowAttributes(count: number): Float32Array {
+  const data = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) {
+    data[i * 3] = ((i * GOLDEN) % 1) * TAU;
+    data[i * 3 + 1] = (i * 0.7548776662) % 1;
+    data[i * 3 + 2] = (i * 0.5698402910) % 1;
+  }
+  return data;
 }
 
 /** Orbit particles: `heads` bright points, each followed by a fading trail of `trail` points. */
@@ -149,8 +213,8 @@ export function projectedKnotPaths(filaments = 7, samples = 260): string[] {
       const nl = Math.hypot(nx0, ny0, nz0) || 1;
       const N = [nx0 / nl, ny0 / nl, nz0 / nl] as const;
       const B = [T[1] * N[2] - T[2] * N[1], T[2] * N[0] - T[0] * N[2], T[0] * N[1] - T[1] * N[0]] as const;
-      const w = 0.3 * Math.cos(angle);
-      const h = 0.085 * Math.sin(angle);
+      const w = RIBBON_WIDTH * Math.cos(angle);
+      const h = RIBBON_HEIGHT * Math.sin(angle);
       let x = p[0] + N[0] * w + B[0] * h;
       let y = p[1] + N[1] * w + B[1] * h;
       let z = p[2] + N[2] * w + B[2] * h;

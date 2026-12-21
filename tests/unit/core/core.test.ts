@@ -2,12 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { chooseSculptureRenderMode, detectWebGL } from '@/components/core/webgl';
 import { resolveReducedMotion } from '@/hooks/useReducedMotion';
 import {
+  FILAMENTS,
+  HALO_MAX,
   KNOT_TUBE,
   PULSE_DURATION_S,
   createDust,
+  createGlowAttributes,
   createKnotAttributes,
   createOrbitAttributes,
   damp,
+  knotParticleKind,
   knotPoint,
   projectedKnotPaths,
   pulseAt,
@@ -68,7 +72,7 @@ describe('sculpture geometry', () => {
     for (let i = 0; i < 500; i++) {
       expect(a.params[i * 3]).toBeGreaterThanOrEqual(0);
       expect(a.params[i * 3]).toBeLessThan(Math.PI * 2);
-      expect(a.params[i * 3 + 2]).toBeLessThanOrEqual(1.03);
+      expect(a.params[i * 3 + 2]).toBeLessThanOrEqual(HALO_MAX);
     }
   });
 
@@ -77,6 +81,36 @@ describe('sculpture geometry', () => {
     const sectors = new Set<number>();
     for (let i = 0; i < 1000; i++) sectors.add(Math.floor((params[i * 3]! / (Math.PI * 2)) * 24));
     expect(sectors.size).toBe(24);
+  });
+
+  it('strand particles are evenly spaced along every strand, so strands read as continuous threads', () => {
+    const count = 12000;
+    const { params } = createKnotAttributes(count);
+    const byStrand = new Map<number, number[]>();
+    let strands = 0;
+    for (let i = 0; i < count; i++) {
+      const radial = params[i * 3 + 2]!;
+      if (knotParticleKind(radial) !== 'strand') continue;
+      strands++;
+      const lane = Math.round((params[i * 3 + 1]! / (Math.PI * 2)) * FILAMENTS) % FILAMENTS;
+      byStrand.set(lane, [...(byStrand.get(lane) ?? []), params[i * 3]!]);
+    }
+    expect(strands / count).toBeCloseTo(0.75, 2);
+    expect(byStrand.size).toBe(FILAMENTS);
+    for (const phis of byStrand.values()) {
+      phis.sort((a, b) => a - b);
+      let maxGap = Math.PI * 2 - phis[phis.length - 1]! + phis[0]!;
+      for (let k = 1; k < phis.length; k++) maxGap = Math.max(maxGap, phis[k]! - phis[k - 1]!);
+      // Golden-ratio spacing keeps the largest gap within ~2.7x the mean (random placement: ~8-10x).
+      expect(maxGap).toBeLessThan(((Math.PI * 2) / phis.length) * 2.7);
+    }
+  });
+
+  it('classifies interior, strand and halo particles by their radial parameter', () => {
+    expect(knotParticleKind(0.5)).toBe('interior');
+    expect(knotParticleKind(1)).toBe('strand');
+    expect(knotParticleKind(1.3)).toBe('halo');
+    expect(createGlowAttributes(10)).toHaveLength(30);
   });
 
   it('the knot centre line stays within its torus', () => {

@@ -155,7 +155,7 @@ export function HomePanel({ onNavigate }: { onNavigate: (m: AppMode) => void }) 
       className="relative mx-auto grid w-full max-w-[110rem] flex-1 grid-cols-1 content-start px-5 sm:px-8 lg:grid-cols-[minmax(0,36rem)_minmax(0,1fr)] lg:content-center lg:px-10 xl:px-16"
     >
       {/* The sculpture: right column on desktop, a compact hero on phones. */}
-      <div className="pointer-events-none relative -mx-5 h-[clamp(7.5rem,32dvh-2.5rem,22rem)] sm:-mx-8 lg:order-2 lg:mx-0 lg:-mr-10 lg:h-[min(78dvh,52rem)] xl:-mr-16">
+      <div className="pointer-events-none relative -mx-5 h-[clamp(7.5rem,32dvh-2.5rem,22rem)] sm:-mx-8 lg:order-2 lg:mx-0 lg:-mr-10 lg:h-[min(78dvh,52rem)] xl:-mr-16 2xl:h-[min(72dvh,46rem)]">
         <Sculpture className="absolute inset-0 lg:-inset-x-[8%] lg:-inset-y-[4%]" />
       </div>
 

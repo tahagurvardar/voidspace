@@ -8,6 +8,8 @@ import type { GraphicsQuality } from '@/types';
  * - startFraction: share of them drawn at first (drawRange); Auto adapts it.
  * - fps: frame-rate cap for the manual render loop.
  * - maxDpr: device-pixel-ratio cap (fill rate is the dominant GPU cost).
+ * - glow: large faint sprites along the knot (a lightweight bloom substitute).
+ * - strandSegments: line segments per ribbon strand (continuity at any particle budget).
  */
 export interface SculptureProfile {
   tier: Exclude<GraphicsQuality, 'auto'>;
@@ -19,6 +21,8 @@ export interface SculptureProfile {
   maxDpr: number;
   dust: number;
   orbitTrail: number;
+  glow: number;
+  strandSegments: number;
   /** Draw one frame and stop (reduced motion). */
   still: boolean;
 }
@@ -26,19 +30,19 @@ export interface SculptureProfile {
 export function sculptureProfile(quality: GraphicsQuality, reducedMotion: boolean, deviceDpr = 1): SculptureProfile {
   const dpr = Math.max(1, deviceDpr || 1);
   if (reducedMotion || quality === 'reduced') {
-    return { tier: 'reduced', adaptive: false, particles: 16000, startFraction: 1, minFraction: 1, fps: 0, maxDpr: Math.min(dpr, 1.5), dust: 160, orbitTrail: 1, still: true };
+    return { tier: 'reduced', adaptive: false, particles: 16000, startFraction: 1, minFraction: 1, fps: 0, maxDpr: Math.min(dpr, 1.5), dust: 240, orbitTrail: 1, glow: 220, strandSegments: 240, still: true };
   }
   switch (quality) {
     case 'lite':
-      return { tier: 'lite', adaptive: false, particles: 10000, startFraction: 1, minFraction: 1, fps: 30, maxDpr: 1, dust: 120, orbitTrail: 6, still: false };
+      return { tier: 'lite', adaptive: false, particles: 10000, startFraction: 1, minFraction: 1, fps: 30, maxDpr: 1, dust: 180, orbitTrail: 6, glow: 110, strandSegments: 150, still: false };
     case 'cinematic':
-      return { tier: 'cinematic', adaptive: false, particles: 40000, startFraction: 1, minFraction: 1, fps: 60, maxDpr: Math.min(dpr, 2), dust: 420, orbitTrail: 18, still: false };
+      return { tier: 'cinematic', adaptive: false, particles: 40000, startFraction: 1, minFraction: 1, fps: 60, maxDpr: Math.min(dpr, 2), dust: 560, orbitTrail: 18, glow: 320, strandSegments: 360, still: false };
     case 'standard':
-      return { tier: 'standard', adaptive: false, particles: 22000, startFraction: 1, minFraction: 1, fps: 45, maxDpr: Math.min(dpr, 1.5), dust: 260, orbitTrail: 12, still: false };
+      return { tier: 'standard', adaptive: false, particles: 22000, startFraction: 1, minFraction: 1, fps: 45, maxDpr: Math.min(dpr, 1.5), dust: 380, orbitTrail: 12, glow: 240, strandSegments: 280, still: false };
     case 'auto':
     default:
       // Conservative start: about 12k particles at 30 fps and DPR ≤ 1.25, then adapt.
-      return { tier: 'standard', adaptive: true, particles: 22000, startFraction: 0.55, minFraction: 0.3, fps: 30, maxDpr: Math.min(dpr, 1.25), dust: 200, orbitTrail: 10, still: false };
+      return { tier: 'standard', adaptive: true, particles: 22000, startFraction: 0.55, minFraction: 0.3, fps: 30, maxDpr: Math.min(dpr, 1.25), dust: 320, orbitTrail: 10, glow: 200, strandSegments: 240, still: false };
   }
 }
 
