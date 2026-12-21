@@ -130,7 +130,7 @@ export function EchoWaves() {
           Clear
         </button>
       </div>
-      <div className="relative overflow-hidden rounded-2xl border border-line bg-void">
+      <div className="vs-play-frame">
         <canvas
           ref={canvasRef}
           className="vs-play-canvas block w-full touch-none select-none outline-none focus-visible:ring-2 focus-visible:ring-violet-soft"

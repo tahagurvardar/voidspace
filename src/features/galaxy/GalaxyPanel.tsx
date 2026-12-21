@@ -202,11 +202,11 @@ export function GalaxyPanel({ onNavigate }: { onNavigate: (mode: 'home') => void
         <div className="vs-segment order-2 ml-auto shrink-0 lg:order-3" role="group" aria-label="Galaxy view">
           <button type="button" aria-pressed={view === 'map'} onClick={() => changeView('map')}>
             <MapIcon size={14} aria-hidden="true" />
-            Map
+            <span className="max-[359px]:sr-only">Map</span>
           </button>
           <button type="button" aria-pressed={view === 'list'} onClick={() => changeView('list')}>
             <List size={14} aria-hidden="true" />
-            List
+            <span className="max-[359px]:sr-only">List</span>
           </button>
         </div>
       </div>
@@ -234,7 +234,7 @@ export function GalaxyPanel({ onNavigate }: { onNavigate: (mode: 'home') => void
       )}
 
       {thoughts.status === 'ready' && all.length > 0 && (
-        <div className="relative flex min-h-[22rem] flex-1">
+        <div className="relative flex min-h-[16rem] flex-1">
           {view === 'map' ? (
             <div className="relative flex-1">
               <GalaxyCanvas

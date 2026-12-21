@@ -168,10 +168,12 @@ export function InsightsPanel({ onNavigate }: { onNavigate: (m: AppMode) => void
       thoughtActivity: thoughtBuckets(t, range),
       streak: goalStreak(s, goalMinutes, now),
       inRangeSessions: s.filter((x) => inRange(x.endedAt, range)),
+      longestFocus: Math.max(0, ...s.filter((x) => sessionKind(x) === 'focus' && inRange(x.endedAt, range)).map((x) => x.actualFocusedSeconds)),
     };
   }, [s, t, range, goalMinutes, now]);
 
   const rangeLabel = `${dayFmt.format(range.from)} – ${dayFmt.format(range.to - 1)}`;
+  const today = startOfDay(now);
   const nothingYet = ready && s.length === 0 && t.length === 0;
 
   return (
@@ -187,7 +189,7 @@ export function InsightsPanel({ onNavigate }: { onNavigate: (m: AppMode) => void
           <p className="text-sm text-ink-muted">{rangeLabel}</p>
         </div>
         <div className="flex max-w-full min-w-0 flex-col items-start gap-3 sm:items-end">
-          <div className="vs-segment max-w-full overflow-x-auto" role="radiogroup" aria-label="Period">
+          <div className="vs-segment max-w-full flex-wrap max-[400px]:rounded-[1.25rem]" role="radiogroup" aria-label="Period">
             {PRESETS.map((p) => (
               <button key={p.id} type="button" role="radio" aria-checked={preset === p.id} onClick={() => setPreset(p.id)}>
                 {p.short}
@@ -254,6 +256,24 @@ export function InsightsPanel({ onNavigate }: { onNavigate: (m: AppMode) => void
                 rows={view.buckets.map((b) => [b.label, formatHoursMinutes(b.seconds)])}
               />
             </div>
+            <dl className="mt-10 grid grid-cols-2 gap-x-6 gap-y-5 border-t border-line pt-6 sm:grid-cols-4" data-testid="focus-period-stats">
+              {[
+                ['Sessions', String(view.summary.completed + view.summary.partial)],
+                ['Active days', `${view.summary.activeDays} of ${range.days.filter((d) => d <= now).length}`],
+                [
+                  'Average session',
+                  view.summary.completed + view.summary.partial
+                    ? formatHoursMinutes(view.summary.focusedSeconds / (view.summary.completed + view.summary.partial))
+                    : '—',
+                ],
+                ['Longest session', view.longestFocus ? formatHoursMinutes(view.longestFocus) : '—'],
+              ].map(([k, v]) => (
+                <div key={k}>
+                  <dt className="text-xs text-ink-faint">{k}</dt>
+                  <dd className="vs-tabular mt-1 text-lg text-ink">{v}</dd>
+                </div>
+              ))}
+            </dl>
           </section>
 
           <div className="flex min-w-0 flex-col gap-12">
@@ -262,37 +282,31 @@ export function InsightsPanel({ onNavigate }: { onNavigate: (m: AppMode) => void
               <SectionTitle id={ids.heat} aside={<span className="text-xs text-ink-faint">Last 18 weeks · daily goal {goalMinutes} min</span>}>
                 Contribution
               </SectionTitle>
-              <div className="flex gap-3 overflow-x-auto pb-1">
-                <div className="grid shrink-0 grid-rows-7 gap-[5px] text-[0.6875rem] leading-none text-ink-faint" aria-hidden="true">
-                  {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => (
-                    <span key={d} className="flex h-[15px] items-center">
-                      {d}
-                    </span>
-                  ))}
-                </div>
-                <div
-                  className="flex gap-[5px]"
-                  role="img"
-                  aria-label={`Focus activity over the last 18 weeks: ${view.heat.flat().filter((c) => c.seconds > 0).length} active days, ${view.heat.flat().filter((c) => c.level === 4).length} days at or above the daily goal.`}
-                  data-testid="heatmap"
-                >
-                  {view.heat.map((col, i) => (
-                    <div key={i} className="grid grid-rows-7 gap-[5px]">
-                      {col.map((c) => (
-                        <span
-                          key={c.day}
-                          title={c.future ? undefined : `${dayFmt.format(c.day)}: ${c.seconds ? formatHoursMinutes(c.seconds) : 'no focus'}`}
-                          className={cn(
-                            'size-[15px] rounded-[4px]',
-                            c.future
-                              ? 'bg-transparent'
-                              : ['bg-lavender/[0.07]', 'bg-violet/35', 'bg-violet/60', 'bg-lavender/80', 'bg-lavender shadow-[0_0_8px_rgb(185_162_255/0.6)]'][c.level],
-                          )}
-                        />
-                      ))}
-                    </div>
-                  ))}
-                </div>
+              <div
+                className="grid w-full max-w-[34rem] grid-flow-col grid-rows-7 gap-[4px] text-[0.6875rem] leading-none text-ink-faint"
+                style={{ gridTemplateColumns: `2.25rem repeat(${view.heat.length}, minmax(0, 1fr))` }}
+                role="img"
+                aria-label={`Focus activity over the last 18 weeks: ${view.heat.flat().filter((c) => c.seconds > 0).length} active days, ${view.heat.flat().filter((c) => c.level === 4).length} days at or above the daily goal.`}
+                data-testid="heatmap"
+              >
+                {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => (
+                  <span key={d} className="flex items-center">
+                    {d}
+                  </span>
+                ))}
+                {view.heat.flat().map((c) => (
+                  <span
+                    key={c.day}
+                    title={c.future ? undefined : `${dayFmt.format(c.day)}: ${c.seconds ? formatHoursMinutes(c.seconds) : 'no focus'}`}
+                    className={cn(
+                      'aspect-square w-full rounded-[4px]',
+                      c.future
+                        ? 'bg-transparent'
+                        : ['bg-lavender/[0.07]', 'bg-violet/35', 'bg-violet/60', 'bg-lavender/80', 'bg-lavender shadow-[0_0_10px_rgb(185_162_255/0.55)]'][c.level],
+                      c.day === today && 'outline outline-1 outline-offset-1 outline-ink/70',
+                    )}
+                  />
+                ))}
               </div>
               <div className="mt-3 flex items-center gap-2 text-[0.6875rem] text-ink-faint" aria-hidden="true">
                 Less

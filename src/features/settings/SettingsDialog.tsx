@@ -115,7 +115,6 @@ export function SettingsDialog() {
               type="checkbox"
               role="switch"
               aria-checked={prefs.soundEnabled}
-              className="size-5 shrink-0 accent-violet"
               checked={prefs.soundEnabled}
               onChange={(e) => void set({ soundEnabled: e.target.checked })}
             />
@@ -131,6 +130,7 @@ export function SettingsDialog() {
               max={1}
               step={0.05}
               className="flex-1"
+              style={{ '--fill': `${prefs.volume * 100}%` } as React.CSSProperties}
               value={prefs.volume}
               onChange={(e) => void set({ volume: Number(e.target.value) })}
             />
@@ -181,28 +181,30 @@ export function SettingsDialog() {
             <label htmlFor={minutesId} className="text-sm text-ink-muted">
               Default session length (now {prefs.defaultFocusDuration} min)
             </label>
-            <input
-              id={minutesId}
-              type="number"
-              min={1}
-              max={180}
-              inputMode="numeric"
-              className="vs-input w-32 !py-2"
-              placeholder={String(prefs.defaultFocusDuration)}
-              value={minutes}
-              onChange={(e) => setMinutes(e.target.value)}
-              aria-invalid={!!minutesError}
-              aria-describedby={minutesError ? `${minutesId}-error` : undefined}
-            />
+            <div className="flex items-center gap-3">
+              <input
+                id={minutesId}
+                type="number"
+                min={1}
+                max={180}
+                inputMode="numeric"
+                className="vs-input w-32 !py-2"
+                placeholder={String(prefs.defaultFocusDuration)}
+                value={minutes}
+                onChange={(e) => setMinutes(e.target.value)}
+                aria-invalid={!!minutesError}
+                aria-describedby={minutesError ? `${minutesId}-error` : undefined}
+              />
+              <button type="submit" className="vs-btn vs-btn-ghost vs-btn-sm" disabled={!minutes}>
+                Set default
+              </button>
+            </div>
             {minutesError && (
               <p id={`${minutesId}-error`} role="alert" className="text-xs text-danger">
                 {minutesError}
               </p>
             )}
           </div>
-          <button type="submit" className="vs-btn vs-btn-ghost vs-btn-sm mt-[1.85rem]" disabled={!minutes}>
-            Set default
-          </button>
         </form>
         <form
           className="mt-4 flex flex-wrap items-start gap-x-3 gap-y-2"
@@ -224,28 +226,30 @@ export function SettingsDialog() {
             <label htmlFor={goalId} className="text-sm text-ink-muted">
               Daily focus goal (now {prefs.dailyGoalMinutes} min)
             </label>
-            <input
-              id={goalId}
-              type="number"
-              min={DAILY_GOAL_MIN_MINUTES}
-              max={DAILY_GOAL_MAX_MINUTES}
-              inputMode="numeric"
-              className="vs-input w-32 !py-2"
-              placeholder={String(prefs.dailyGoalMinutes)}
-              value={goal}
-              onChange={(e) => setGoal(e.target.value)}
-              aria-invalid={!!goalError}
-              aria-describedby={goalError ? `${goalId}-error` : undefined}
-            />
+            <div className="flex items-center gap-3">
+              <input
+                id={goalId}
+                type="number"
+                min={DAILY_GOAL_MIN_MINUTES}
+                max={DAILY_GOAL_MAX_MINUTES}
+                inputMode="numeric"
+                className="vs-input w-32 !py-2"
+                placeholder={String(prefs.dailyGoalMinutes)}
+                value={goal}
+                onChange={(e) => setGoal(e.target.value)}
+                aria-invalid={!!goalError}
+                aria-describedby={goalError ? `${goalId}-error` : undefined}
+              />
+              <button type="submit" className="vs-btn vs-btn-ghost vs-btn-sm" disabled={!goal}>
+                Set goal
+              </button>
+            </div>
             {goalError && (
               <p id={`${goalId}-error`} role="alert" className="text-xs text-danger">
                 {goalError}
               </p>
             )}
           </div>
-          <button type="submit" className="vs-btn vs-btn-ghost vs-btn-sm mt-[1.85rem]" disabled={!goal}>
-            Set goal
-          </button>
         </form>
         <div className="mt-4 flex flex-wrap gap-4">
           {(
@@ -269,7 +273,7 @@ export function SettingsDialog() {
           ))}
         </div>
         <label className="mt-4 flex items-center gap-2 text-sm text-ink-muted">
-          <input type="checkbox" className="size-4" checked={prefs.focusChime} onChange={(e) => void set({ focusChime: e.target.checked })} />
+          <input type="checkbox" checked={prefs.focusChime} onChange={(e) => void set({ focusChime: e.target.checked })} />
           Play a chime when a session ends (when sound effects are on)
         </label>
       </Section>
@@ -282,7 +286,6 @@ export function SettingsDialog() {
         <label className="mb-4 flex items-center gap-2 text-sm text-ink-muted">
           <input
             type="checkbox"
-            className="size-4 accent-violet"
             checked={prefs.modeShortcutsEnabled}
             onChange={(e) => void set({ modeShortcutsEnabled: e.target.checked })}
           />

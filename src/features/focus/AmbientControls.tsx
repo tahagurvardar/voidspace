@@ -157,6 +157,7 @@ export function AmbientControls() {
                     max={1}
                     step={0.05}
                     value={mix[c].volume}
+                    style={{ '--fill': `${mix[c].volume * 100}%` } as React.CSSProperties}
                     aria-label={`${META[c].label} volume`}
                     className="min-w-0 flex-1"
                     onChange={(e) => {

@@ -254,7 +254,7 @@ export function DataSettings() {
 
           {plan.hasPreferences && (
             <label className="flex items-center gap-2 text-sm text-ink-muted">
-              <input type="checkbox" className="accent-violet" checked={includePrefs} onChange={(e) => setIncludePrefs(e.target.checked)} />
+              <input type="checkbox" checked={includePrefs} onChange={(e) => setIncludePrefs(e.target.checked)} />
               Also import settings from the backup
             </label>
           )}

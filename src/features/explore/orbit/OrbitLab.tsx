@@ -136,6 +136,7 @@ export function OrbitLab() {
             min={0}
             max={1}
             step={0.05}
+            style={{ '--fill': `${intensity * 100}%` } as React.CSSProperties}
             value={intensity}
             onChange={(e) => setIntensity(Number(e.target.value))}
           />
@@ -152,7 +153,7 @@ export function OrbitLab() {
           Reset
         </button>
       </div>
-      <div className="relative overflow-hidden rounded-2xl border border-line bg-void">
+      <div className="vs-play-frame">
         <canvas
           ref={canvasRef}
           className="vs-play-canvas block w-full touch-none select-none outline-none focus-visible:ring-2 focus-visible:ring-violet-soft"
