@@ -167,7 +167,7 @@ export function GalaxyPanel() {
 
       {/* Toolbar */}
       <div className="relative z-20 mx-auto flex w-full max-w-[110rem] flex-wrap items-center gap-2 px-4 pt-4 sm:px-8 lg:px-10">
-        <div className="relative order-1 min-w-0 flex-1 sm:w-80 sm:flex-none">
+        <div className="relative order-1 min-w-0 flex-1 lg:w-80 lg:flex-none">
           <Search size={16} className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-ink-faint" aria-hidden="true" />
           <label htmlFor={searchId} className="sr-only">
             Search thoughts
@@ -182,7 +182,7 @@ export function GalaxyPanel() {
             disabled={empty}
           />
         </div>
-        <div className="order-3 -mx-1 flex w-full max-w-full items-center gap-1.5 overflow-x-auto px-1 py-1 sm:order-2 sm:w-auto sm:flex-1" role="group" aria-label="Filter by category">
+        <div className="order-3 -mx-1 flex w-full max-w-full items-center gap-1.5 overflow-x-auto px-1 py-1 lg:order-2 lg:w-auto lg:flex-1" role="group" aria-label="Filter by category">
           {CATEGORY_OPTIONS.map((c) => {
             const id: CategoryFilter = c.id ?? 'none';
             return (
@@ -197,7 +197,7 @@ export function GalaxyPanel() {
             Favorites
           </button>
         </div>
-        <div className="vs-segment order-2 ml-auto shrink-0 sm:order-3" role="group" aria-label="Galaxy view">
+        <div className="vs-segment order-2 ml-auto shrink-0 lg:order-3" role="group" aria-label="Galaxy view">
           <button type="button" aria-pressed={view === 'map'} onClick={() => changeView('map')}>
             <MapIcon size={14} aria-hidden="true" />
             Map

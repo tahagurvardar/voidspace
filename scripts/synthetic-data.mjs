@@ -73,6 +73,27 @@ export function syntheticDataset({ thoughts = 48, sessions = 70, now = Date.now(
       updatedAt: createdAt + (random() < 0.2 ? Math.round(random() * DAY) : 0),
     });
   }
+  // A few explicit relationships and favourites, as a real user would create.
+  const byCategory = new Map();
+  for (const t of thoughtRows) {
+    const key = t.category ?? 'none';
+    if (!byCategory.has(key)) byCategory.set(key, []);
+    byCategory.get(key).push(t);
+  }
+  const link = (a, b) => {
+    if (!a || !b || a === b || (a.links ?? []).includes(b.id) || (a.links?.length ?? 0) >= 6 || (b.links?.length ?? 0) >= 6) return;
+    a.links = [...(a.links ?? []), b.id];
+    b.links = [...(b.links ?? []), a.id];
+  };
+  const linkCount = Math.min(Math.round(thoughts * 0.35), 400);
+  for (let i = 0; i < linkCount; i++) {
+    const group = [...byCategory.values()][Math.floor(random() * byCategory.size)];
+    // Mostly within a cluster, sometimes across clusters.
+    const other = random() < 0.75 ? group : thoughtRows;
+    link(pick(group), pick(other));
+  }
+  for (const t of thoughtRows) if (random() < 0.12) t.favorite = true;
+
   const sessionRows = [];
   for (let i = 0; i < sessions; i++) {
     const planned = pick([25, 25, 25, 50, 15, 45]) * 60;
@@ -103,11 +124,22 @@ export function syntheticDataset({ thoughts = 48, sessions = 70, now = Date.now(
  */
 export async function seedPage(page, dataset) {
   await page.evaluate(async (data) => {
-    const db = await new Promise((resolve, reject) => {
-      const req = indexedDB.open('voidspace');
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error);
-    });
+    // Wait for the app to have created its schema; never create the database ourselves first.
+    let db = null;
+    for (let attempt = 0; attempt < 100 && !db; attempt++) {
+      const known = (await indexedDB.databases()).some((d) => d.name === 'voidspace' && (d.version ?? 0) > 1);
+      if (known) {
+        const candidate = await new Promise((resolve, reject) => {
+          const req = indexedDB.open('voidspace');
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+        if (candidate.objectStoreNames.contains('thoughts')) db = candidate;
+        else candidate.close();
+      }
+      if (!db) await new Promise((r) => setTimeout(r, 100));
+    }
+    if (!db) throw new Error('The app did not create its database in time.');
     const stores = Object.keys(data).filter((name) => db.objectStoreNames.contains(name));
     await new Promise((resolve, reject) => {
       const tx = db.transaction(stores, 'readwrite');

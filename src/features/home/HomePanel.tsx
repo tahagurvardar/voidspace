@@ -155,21 +155,21 @@ export function HomePanel({ onNavigate }: { onNavigate: (m: AppMode) => void }) 
       className="relative mx-auto grid w-full max-w-[110rem] flex-1 grid-cols-1 content-start px-5 sm:px-8 lg:grid-cols-[minmax(0,36rem)_minmax(0,1fr)] lg:content-center lg:px-10 xl:px-16"
     >
       {/* The sculpture: right column on desktop, a compact hero on phones. */}
-      <div className="pointer-events-none relative -mx-5 h-[clamp(10rem,32dvh,22rem)] sm:-mx-8 lg:order-2 lg:mx-0 lg:-mr-10 lg:h-[min(78dvh,52rem)] xl:-mr-16">
+      <div className="pointer-events-none relative -mx-5 h-[clamp(7.5rem,32dvh-2.5rem,22rem)] sm:-mx-8 lg:order-2 lg:mx-0 lg:-mr-10 lg:h-[min(78dvh,52rem)] xl:-mr-16">
         <Sculpture className="absolute inset-0 lg:-inset-x-[8%] lg:-inset-y-[4%]" />
       </div>
 
-      <div className="relative z-10 flex flex-col gap-6 pb-10 lg:order-1 lg:gap-8 lg:py-16">
+      <div className="relative z-10 flex flex-col gap-5 pb-10 sm:gap-6 lg:order-1 lg:gap-8 lg:py-16">
         <div className="flex flex-col gap-3 sm:gap-4">
           <p className="vs-kicker">A personal universe for your mind</p>
           <h1
             id={headingId}
             tabIndex={-1}
-            className="font-display text-[clamp(2.75rem,11vw,3.75rem)] leading-[0.98] font-normal text-ink outline-none lg:text-[clamp(4rem,5.6vw,5.75rem)]"
+            className="font-display text-[clamp(2.5rem,11vw,3.75rem)] leading-[0.98] font-normal text-ink outline-none lg:text-[clamp(4rem,5.6vw,5.75rem)]"
           >
             Clear your mind.
           </h1>
-          <p className="max-w-md text-[0.95rem] leading-relaxed text-ink-muted sm:text-base">
+          <p className="max-w-md text-[0.95rem] leading-relaxed text-ink-muted max-lg:[@media(max-height:740px)]:hidden sm:text-base">
             Write down what is taking up space. Keep it as a star in your galaxy, or let it go.
           </p>
         </div>
@@ -259,7 +259,7 @@ export function HomePanel({ onNavigate }: { onNavigate: (m: AppMode) => void }) 
           </div>
           )}
 
-          <p id={hintId} className="text-xs text-ink-faint">
+          <p id={hintId} className="text-xs text-ink-faint max-lg:[@media(max-height:740px)]:sr-only">
             Enter saves · Shift + Enter adds a line · Stored only on this device
             {remaining < 200 && <span className="ml-2 text-ink-muted">{remaining} characters left</span>}
           </p>
@@ -268,7 +268,7 @@ export function HomePanel({ onNavigate }: { onNavigate: (m: AppMode) => void }) 
               {error}
             </p>
           )}
-          <p role="status" aria-live="polite" className="min-h-5 text-sm text-ink-muted">
+          <p role="status" aria-live="polite" className="text-sm text-ink-muted">
             {announcement}
             {savedId && (
               <a
