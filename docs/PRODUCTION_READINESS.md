@@ -9,3 +9,7 @@ The local preview and the public release have different evidence requirements. T
 ## Decision
 
 The tested build is ready for local production-mode preview. Engineering readiness is **91/100**. The deduction reflects missing Firefox, Safari and real-device coverage (4 points), a complete assistive-technology audit (3 points), and cold-network and sustained hardware measurements (2 points). A public release remains conditional on the target-environment checks above.
+
+## V3.1 release candidate
+
+`3.1.0-rc.1` passes every available local check. See the [V3.1 final audit](V3_1_FINAL_AUDIT.md). The conditions above still apply. In addition, Galaxy panning and zooming on software-rendered devices is slower than in V3 at mid-size archives, and a few cosmetic issues remain open. The release candidate is ready for local production-mode preview. It is not yet approved as a public production release.

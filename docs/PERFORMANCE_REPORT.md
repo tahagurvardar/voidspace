@@ -1,6 +1,66 @@
 # Performance report
 
-## Archive benchmark
+## V3.1 measurements
+
+V3.1 was measured with the archive benchmark described below on the same laptop, browser and day for both versions. The V3 baseline was rebuilt from `d66bf9b` and served first. Then the V3.1 code from before the Galaxy draw fix (`a47820d`) was served. The release candidate came last. Only one server and one browser ran at a time. Available physical memory before the runs was 2.0–2.4 GiB of 7.3 GiB. The browser was headless Edge 159 with SwiftShader at 1366×768 and DPR 1. Each size had one warm-up and three measured runs. Medians are shown with the individual readiness samples.
+
+V3 (`d66bf9b`):
+
+| Thoughts | Ready (ms) | Ready samples | DOM elements | JS heap (MiB) | Search (ms) | Export (ms) | Duplicate import (ms) |
+| ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 0 | 893.7 | 797 / 894 / 956 | 137 | 7.49 | — | 480 | 540 |
+| 100 | 866.2 | 860 / 866 / 1,005 | 152 | 8.09 | 72.3 | 477 | 496 |
+| 500 | 898.6 | 920 / 899 / 893 | 152 | 7.94 | 448.9 | 664 | 673 |
+| 1,000 | 900.9 | 901 / 878 / 964 | 152 | 9.15 | 676.3 | 541 | 797 |
+| 5,000 | 1,363.7 | 1,443 / 1,364 / 1,121 | 152 | 11.40 | 56.8 | 845 | 2,014 |
+
+V3.1 before the draw fix (`a47820d`):
+
+| Thoughts | Ready (ms) | Ready samples | DOM elements | JS heap (MiB) | Search (ms) | Export (ms) | Duplicate import (ms) |
+| ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 0 | 858.7 | 896 / 808 / 859 | 139 | 7.49 | — | 588 | 490 |
+| 100 | 885.8 | 886 / 849 / 927 | 154 | 8.37 | 831.6 | 478 | 417 |
+| 500 | 932.8 | 971 / 933 / 902 | 154 | 8.04 | 1,107.4 | 706 | 783 |
+| 1,000 | 967.2 | 967 / 931 / 1,029 | 154 | 9.38 | 1,303.4 | 1,147 | 939 |
+| 5,000 | 1,725.6 | 1,726 / 1,731 / 1,719 | 154 | 11.78 | 13.8 | 931 | 2,016 |
+
+V3.1 release candidate:
+
+| Thoughts | Ready (ms) | Ready samples | DOM elements | JS heap (MiB) | Search (ms) | Export (ms) | Duplicate import (ms) |
+| ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 0 | 849.1 | 849 / 780 / 852 | 140 | 7.68 | — | 664 | 383 |
+| 100 | 869.6 | 870 / 849 / 906 | 155 | 8.16 | 693.9 | 568 | 405 |
+| 500 | 976.2 | 981 / 976 / 866 | 155 | 8.00 | 82.7 | 568 | 807 |
+| 1,000 | 929.2 | 903 / 929 / 992 | 155 | 9.25 | 33.9 | 884 | 1,050 |
+| 5,000 | 1,541.7 | 1,758 / 1,542 / 1,539 | 155 | 11.16 | 213.6 | 792 | 2,125 |
+
+The Phase S decoration first raised 5,000-thought readiness from 1,364 to 1,726 ms. Caching the backdrop, outlining labels instead of blurring them and keeping the V3 sprite area for large archives brought it to 1,454 ms in one run and 1,542 ms in the release-candidate run. That is 7–13% slower than V3. For 0–1,000 thoughts the V3.1 medians fall within the run-to-run spread of V3, from 780 to 1,005 ms. They are neither a measured improvement nor a measured regression. The panel-chunk preload for deep links produced no difference this harness can resolve. Search latency is bimodal in both versions under software rendering: individual samples range from 14 to 1,323 ms. No search comparison is claimed. DOM size rose by three elements for the Galaxy filter wrapper and the view-toggle labels. JS heap is within ±0.4 MiB of V3.
+
+### Galaxy redraw cost
+
+A separate probe zooms the map with 15 wheel events and times each one through two animation frames. The table shows medians (p90) in milliseconds.
+
+| Renderer | Build | 1,000 thoughts | 5,000 thoughts |
+| --- | --- | ---: | ---: |
+| Headless SwiftShader | V3 | 21.8 (31.1) | 33.9 (230.0) |
+| Headless SwiftShader | V3.1 | 619.5 (685.6) | 39.3 (44.0) |
+| Headed, laptop GPU | V3 | 35.6 (36.0) | 35.3 (36.4) |
+| Headed, laptop GPU | V3.1 | 35.5 (36.0) | 35.6 (35.9) |
+
+On the laptop GPU both builds finish a redraw within two display frames at both sizes. Under SwiftShader, V3.1 shows intermittent stalls of about 600 ms at 1,000 thoughts, alternating with 20–35 ms frames. Disabling any single new layer in a debug build reduced but did not remove them. Devices that fall back to software rendering can therefore see slower Galaxy panning and zooming at mid-size archives than with V3. This is a known V3.1 limitation. The two-frame probe cannot resolve differences below one frame interval.
+
+### Home frame cadence
+
+Each build was served alone and Home was sampled for 2 s in headed Edge on the laptop GPU at the Standard graphics setting. There were three samples per build.
+
+| Build | rAF rate (Hz) | p50 interval (ms) | p95 interval (ms) | Long tasks |
+| --- | ---: | ---: | ---: | ---: |
+| V3 | 56.4 | 17.7 | 18.5 | 0 |
+| V3.1 | 56.2 | 17.7 | 18.5 | 0 |
+
+The richer sculpture does not change frame cadence on this device. These figures are `requestAnimationFrame` callback intervals, not measured GPU rendering rates.
+
+## V3 archive benchmark (historical)
 
 The benchmark uses an isolated browser context per archive size. Both production builds receive the same deterministic set of 0, 100, 500, 1,000 or 5,000 thoughts, with up to 400 focus sessions. Each size has one warm-up and three measured runs. The builds are served sequentially with the same installed dependency graph. The measurements use headless Edge 159.0.4402.72 with SwiftShader on a Ryzen 5 5500U laptop, at 1366×768 and DPR 1.
 

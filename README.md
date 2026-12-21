@@ -54,3 +54,5 @@ Serve the build on port 3210 first to reuse it in both local browser runs. The d
 - [V2 to V3](docs/V2_TO_V3.md)
 - [Portfolio case study](docs/PORTFOLIO_CASE_STUDY.md)
 - [Final engineering audit](docs/FINAL_ENGINEERING_AUDIT.md)
+- [V3.1 refinement](docs/V3_1_REFINEMENT.md)
+- [V3.1 final audit](docs/V3_1_FINAL_AUDIT.md)

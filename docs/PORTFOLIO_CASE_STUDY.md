@@ -16,6 +16,8 @@ With 5,000 synthetic thoughts on the tested laptop, V3's default Galaxy reached 
 
 Use a 1920×1080 Home screenshot as the cover. Pair it with Galaxy details, Focus, Insights and mobile screens. Capture images from a production build in a fresh browser context seeded with synthetic records. See [V2 to V3](V2_TO_V3.md) and the [performance report](PERFORMANCE_REPORT.md) for the technical comparison.
 
+V3.1 refines the visual execution of V3 without changing its architecture or data. The Living Core has continuous luminous strands, the Galaxy has a richer atmosphere, and Focus has a procedural planetary horizon. See [V3.1 refinement](V3_1_REFINEMENT.md) and the [V3.1 final audit](V3_1_FINAL_AUDIT.md).
+
 ## Türkçe proje anlatımı
 
 VOIDSPACE, düşünceleri cihazda saklamak, aralarındaki ilişkileri görmek ve odaklanmaya dönmek için tasarlanmış kişisel bir çalışma alanı. V3’te yazma alanı etkileşimli Living Core ile aynı ekranda yer alıyor. Galaxy, kategorileri ve kullanıcının kurduğu bağlantıları gösteriyor. Focus, oturumları ve molaları yönetirken Insights biriken etkinliği görünür kılıyor.
