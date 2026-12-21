@@ -46,6 +46,18 @@ const SettingsDialog = dynamic(() => import('@/features/settings/SettingsDialog'
   ssr: false,
 });
 
+const PANEL_CHUNKS: Partial<Record<AppMode, () => Promise<unknown>>> = {
+  galaxy: () => import('@/features/galaxy/GalaxyPanel'),
+  insights: () => import('@/features/insights/InsightsPanel'),
+  explore: () => import('@/features/explore/ExplorePanel'),
+};
+
+// The prerendered page is Home, so a deep link such as #galaxy would request
+// its panel only after hydration has rendered Home and synced the hash. Start
+// that download as soon as this module runs in the browser, overlapping it
+// with hydration. The bundler shares the request with the dynamic() loader.
+if (typeof window !== 'undefined') void PANEL_CHUNKS[modeFromHash(window.location.hash)]?.().catch(() => {});
+
 const loadMotionFeatures = () => import('./motionFeatures').then((mod) => mod.default);
 
 function isEditable(target: EventTarget | null): boolean {

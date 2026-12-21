@@ -35,8 +35,8 @@ function starField(count: number, seed: number, minSize: number, maxSize: number
 const FAR_DUST = starField(460, 9, 0.7, 1.1, 0.08, 0.38);
 const NEAR_DUST = starField(70, 31, 1.2, 1.9, 0.25, 0.6);
 const DUST_LAYERS = [
-  { stars: FAR_DUST, parallax: 0.05, color: '210, 214, 255' },
-  { stars: NEAR_DUST, parallax: 0.16, color: '226, 230, 255' },
+  { stars: FAR_DUST, color: '210, 214, 255' },
+  { stars: NEAR_DUST, color: '226, 230, 255' },
 ] as const;
 
 /** Restrained nebula washes, anchored to the map with slow parallax: (u, v, radius factor, colour, alpha). */
@@ -45,6 +45,52 @@ const NEBULAE = [
   { u: 0.76, v: 0.62, r: 0.5, rgb: '120, 223, 255', a: 0.05 },
   { u: 0.55, v: 0.9, r: 0.42, rgb: '185, 162, 255', a: 0.045 },
 ] as const;
+
+/** Share of the viewport the backdrop extends beyond each edge, for parallax. */
+const BACKDROP_MARGIN = 0.12;
+/** Parallax of the pre-rendered backdrop (nebulae and far dust) and of the near dust. */
+const BACKDROP_PARALLAX = 0.06;
+const NEAR_PARALLAX = 0.16;
+
+interface Backdrop {
+  w: number;
+  h: number;
+  canvas: HTMLCanvasElement;
+}
+
+/**
+ * Pre-renders the nebula washes and the far dust once per canvas size, with a
+ * margin for parallax. A redraw then costs one image blit plus a few dozen
+ * near-dust fills instead of full-viewport gradients and hundreds of fills.
+ */
+function buildBackdrop(w: number, h: number): Backdrop | null {
+  if (typeof document === 'undefined') return null;
+  const mx = w * BACKDROP_MARGIN;
+  const my = h * BACKDROP_MARGIN;
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(w + mx * 2));
+  canvas.height = Math.max(1, Math.round(h + my * 2));
+  const g = canvas.getContext('2d');
+  if (!g) return null;
+  const span = Math.max(w, h);
+  for (const b of NEBULAE) {
+    const x = mx + b.u * w;
+    const y = my + b.v * h;
+    const r = b.r * span;
+    const grad = g.createRadialGradient(x, y, 0, x, y, r);
+    grad.addColorStop(0, `rgba(${b.rgb}, ${b.a})`);
+    grad.addColorStop(0.55, `rgba(${b.rgb}, ${b.a * 0.35})`);
+    grad.addColorStop(1, `rgba(${b.rgb}, 0)`);
+    g.fillStyle = grad;
+    g.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  const far = DUST_LAYERS[0].stars;
+  for (let i = 0; i < far.length; i += 4) {
+    g.fillStyle = `rgba(${DUST_LAYERS[0].color}, ${far[i + 2]})`;
+    g.fillRect(far[i]! * canvas.width, far[i + 1]! * canvas.height, far[i + 3]!, far[i + 3]!);
+  }
+  return { w, h, canvas };
+}
 
 /** Above this many explicit links, lines use flat colour instead of per-line gradients. */
 const GRADIENT_EDGE_LIMIT = 400;
@@ -116,6 +162,7 @@ export const GalaxyCanvas = forwardRef<GalaxyCanvasHandle, Props>(function Galax
   const raf = useRef<number | null>(null);
   const userMoved = useRef(false);
   const sprites = useRef<Map<ClusterId, HTMLCanvasElement | null>>(new Map());
+  const backdrop = useRef<Backdrop | null>(null);
   const [hover, setHover] = useState<{ id: string; x: number; y: number } | null>(null);
   const hoverRef = useRef<string | null>(null);
   const props = useRef({ layout, edges, matches, selectedId, reducedMotion });
@@ -136,33 +183,28 @@ export const GalaxyCanvas = forwardRef<GalaxyCanvasHandle, Props>(function Galax
     const visible = (x: number, y: number) => x > -margin && x < w + margin && y > -margin && y < h + margin;
     // Stars grow sub-linearly with zoom so a zoomed-out map stays legible.
     const scale = Math.pow(cam.zoom, 0.6) * 1.2;
-    const lod = L.nodes.length > LOD_THRESHOLD && cam.zoom < 0.45;
+    const large = L.nodes.length > LOD_THRESHOLD;
+    const lod = large && cam.zoom < 0.45;
     const isMatch = (id: string) => !M || M.has(id);
 
     // Decorative background in screen space with slow parallax: depth without data.
-    const span = Math.max(w, h);
-    for (const n of NEBULAE) {
-      const x = n.u * w - cam.x * cam.zoom * 0.08;
-      const y = n.v * h - cam.y * cam.zoom * 0.08;
-      const r = n.r * span;
-      const grad = ctx.createRadialGradient(x, y, 0, x, y, r);
-      grad.addColorStop(0, `rgba(${n.rgb}, ${n.a})`);
-      grad.addColorStop(0.55, `rgba(${n.rgb}, ${n.a * 0.35})`);
-      grad.addColorStop(1, `rgba(${n.rgb}, 0)`);
-      ctx.fillStyle = grad;
-      ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    if (!backdrop.current || backdrop.current.w !== w || backdrop.current.h !== h) backdrop.current = buildBackdrop(w, h);
+    const bd = backdrop.current;
+    if (bd) {
+      const limitX = w * BACKDROP_MARGIN;
+      const limitY = h * BACKDROP_MARGIN;
+      const bx = Math.max(-limitX, Math.min(limitX, cam.x * cam.zoom * BACKDROP_PARALLAX));
+      const by = Math.max(-limitY, Math.min(limitY, cam.y * cam.zoom * BACKDROP_PARALLAX));
+      ctx.drawImage(bd.canvas, -limitX - bx, -limitY - by, w + limitX * 2, h + limitY * 2);
     }
-    for (const layer of DUST_LAYERS) {
-      const px = cam.x * cam.zoom * layer.parallax;
-      const py = cam.y * cam.zoom * layer.parallax;
-      const d = layer.stars;
-      for (let i = 0; i < d.length; i += 4) {
-        const x = (((d[i]! * w - px) % w) + w) % w;
-        const y = (((d[i + 1]! * h - py) % h) + h) % h;
-        const size = d[i + 3]!;
-        ctx.fillStyle = `rgba(${layer.color}, ${d[i + 2]})`;
-        ctx.fillRect(x, y, size, size);
-      }
+    const near = DUST_LAYERS[1];
+    const px = cam.x * cam.zoom * NEAR_PARALLAX;
+    const py = cam.y * cam.zoom * NEAR_PARALLAX;
+    for (let i = 0; i < near.stars.length; i += 4) {
+      const x = (((near.stars[i]! * w - px) % w) + w) % w;
+      const y = (((near.stars[i + 1]! * h - py) % h) + h) % h;
+      ctx.fillStyle = `rgba(${near.color}, ${near.stars[i + 2]})`;
+      ctx.fillRect(x, y, near.stars[i + 3]!, near.stars[i + 3]!);
     }
 
     // Soft nebula behind each category cluster (the colour key of the map).
@@ -236,7 +278,7 @@ export const GalaxyCanvas = forwardRef<GalaxyCanvasHandle, Props>(function Galax
         sprite = makeSprite(CLUSTER_COLOR[n.cluster]);
         sprites.current.set(n.cluster, sprite);
       }
-      const g = r * (n.id === sel ? 6.4 : 4.6);
+      const g = r * (n.id === sel ? 6.4 : large ? 3.5 : 4);
       if (sprite) ctx.drawImage(sprite, x - g, y - g, g * 2, g * 2);
       ctx.fillStyle = '#f8f7ff';
       ctx.beginPath();
@@ -290,8 +332,9 @@ export const GalaxyCanvas = forwardRef<GalaxyCanvasHandle, Props>(function Galax
     if (cam.zoom > 0.22) {
       ctx.textAlign = 'center';
       ctx.letterSpacing = '0.16em';
-      ctx.shadowColor = 'rgba(5, 8, 17, 0.95)';
-      ctx.shadowBlur = 8;
+      ctx.strokeStyle = 'rgba(5, 8, 17, 0.85)';
+      ctx.lineWidth = 4;
+      ctx.lineJoin = 'round';
       for (const c of L.clusters) {
         const x = sx(c.x);
         const y = sy(c.y - c.radius) - 16;
@@ -305,17 +348,18 @@ export const GalaxyCanvas = forwardRef<GalaxyCanvasHandle, Props>(function Galax
         const left = x - (lw + 8 + cw) / 2;
         ctx.textAlign = 'left';
         ctx.font = '600 13px var(--font-inter), system-ui, sans-serif';
+        ctx.strokeText(label, left, y);
         ctx.fillStyle = CLUSTER_COLOR[c.id];
         ctx.globalAlpha = 0.92;
         ctx.fillText(label, left, y);
         ctx.font = '500 12px var(--font-inter), system-ui, sans-serif';
+        ctx.globalAlpha = 1;
+        ctx.strokeText(count, left + lw + 8, y);
         ctx.fillStyle = '#a6adc8';
         ctx.globalAlpha = 0.85;
         ctx.fillText(count, left + lw + 8, y);
         ctx.globalAlpha = 1;
       }
-      ctx.shadowBlur = 0;
-      ctx.shadowColor = 'transparent';
       ctx.letterSpacing = '0px';
     }
   }, []);
