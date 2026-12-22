@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AppShell } from '@/components/layout/AppShell';
 import { modeFromHash } from '@/components/layout/modes';
@@ -51,6 +51,28 @@ describe('Application shell', () => {
     await user.click(screen.getByRole('link', { name: 'VOIDSPACE home' }));
     expect(await homeHeading()).toHaveFocus();
     expect(window.location.hash).toBe('');
+  });
+
+  it('does not pull focus to the new heading once the user has moved on', async () => {
+    render(<AppShell />);
+    await homeHeading();
+    fireEvent.click(screen.getByTestId('nav-focus'));
+    const skip = screen.getByRole('link', { name: 'Skip to content' });
+    act(() => skip.focus());
+    expect(await screen.findByRole('heading', { level: 1, name: 'Focus' })).toBeInTheDocument();
+    // The heading is focused on an animation frame; let that frame run.
+    for (let i = 0; i < 3; i++) await act(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+    expect(skip).toHaveFocus();
+  });
+
+  it('returns focus to Settings when the browser does not focus clicked buttons (Safari)', async () => {
+    const user = userEvent.setup();
+    render(<AppShell />);
+    await homeHeading();
+    const settings = screen.getByRole('button', { name: 'Settings' });
+    fireEvent.click(settings); // a bare click event moves no focus, as in Safari
+    await user.click(await screen.findByRole('button', { name: 'Close' }));
+    expect(settings).toHaveFocus();
   });
 
   it('keeps Explore one click away from Home', async () => {

@@ -90,7 +90,16 @@ export function Header({ onNavigate }: { onNavigate: (mode: AppMode) => void }) 
           </ul>
         </nav>
 
-        <button type="button" className="vs-icon-btn -mr-2" aria-label="Settings" title="Settings" onClick={openSettings}>
+        <button
+          type="button"
+          className="vs-icon-btn -mr-2"
+          aria-label="Settings"
+          title="Settings"
+          onClick={(e) => {
+            e.currentTarget.focus(); // Safari does not focus clicked buttons; the dialog returns focus here.
+            openSettings();
+          }}
+        >
           <Settings size={20} strokeWidth={1.6} aria-hidden="true" />
         </button>
       </div>

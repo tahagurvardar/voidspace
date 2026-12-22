@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { StrictMode } from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { VoidspaceDB } from '@/lib/storage/db';
 import type { Thought } from '@/types';
@@ -122,6 +122,19 @@ describe('Galaxy', () => {
     await user.click(await within(details).findByRole('button', { name: /Unlink: Book the library room/ }));
     await waitFor(async () => expect((await db.thoughts.get('a'))?.links).toBeUndefined());
     expect((await db.thoughts.get('b'))?.links).toBeUndefined();
+  });
+
+  it('returns focus to Delete when the browser does not focus clicked buttons (Safari)', async () => {
+    await seed();
+    const user = userEvent.setup();
+    render(<GalaxyPanel onNavigate={() => {}} />);
+    const list = await openList(user);
+    await user.click(within(list).getByRole('button', { name: /Book the library room/ }));
+    const remove = within(await screen.findByTestId('selected-thought')).getByRole('button', { name: 'Delete' });
+    act(() => (document.activeElement as HTMLElement).blur());
+    fireEvent.click(remove);
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(remove).toHaveFocus();
   });
 
   it('deletes only after confirmation, and removes the relationships too', async () => {

@@ -158,9 +158,13 @@ export function AppShell() {
   // After the user changes mode, move focus to the new page heading (screen readers announce it).
   useEffect(() => {
     if (!userNavigated.current) return;
+    const origin = document.activeElement;
     let frames = 0;
     let raf = 0;
     const tryFocus = () => {
+      // The panel may load late: never take focus from where the user has moved it since.
+      const active = document.activeElement;
+      if (active && active !== origin && active !== document.body) return;
       const heading = document.querySelector<HTMLElement>('#main h1');
       if (heading) heading.focus({ preventScroll: true });
       else if (frames++ < 60) raf = requestAnimationFrame(tryFocus);
