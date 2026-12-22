@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { BarChart3, Check, Coffee, Maximize2, Minimize2, Pause, Play, RotateCcw } from 'lucide-react';
 import { FOCUS_MAX_MINUTES, focusMinutesSchema, firstIssueMessage } from '@/lib/validation/schemas';
 import { formatClock, formatDuration, startOfLocalDay } from '@/lib/utils/time';
@@ -127,7 +127,8 @@ export function FocusPanel({ onNavigate }: { onNavigate: (m: AppMode) => void })
     if (editable) void actions.setPlannedMinutes(kind === 'focus' ? r.focus : kind === 'short-break' ? r.short : r.long, kind);
   };
 
-  const requestReset = () => {
+  const requestReset = (e: MouseEvent<HTMLButtonElement>) => {
+    e.currentTarget.focus(); // Safari does not focus clicked buttons; the dialog returns focus here.
     // Confirm before discarding more than a minute of focus.
     if (kind === 'focus' && focusedSoFar(timer) > 60_000) setConfirmResetRevision(commandRevision ?? null);
     else void actions.reset();

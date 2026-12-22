@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { VoidspaceDB } from '@/lib/storage/db';
 import { FocusPanel } from '@/features/focus/FocusPanel';
@@ -67,6 +67,18 @@ describe('Focus panel', () => {
       const sessions = await db.focusSessions.toArray();
       expect(sessions).toEqual([expect.objectContaining({ status: 'canceled', actualFocusedSeconds: 50 })]);
     });
+  });
+
+  it('returns focus to Reset when the browser does not focus clicked buttons (Safari)', async () => {
+    const user = userEvent.setup();
+    render(<FocusPanel onNavigate={() => {}} />);
+    await user.click(screen.getByRole('button', { name: 'Start' }));
+    await waitFor(() => expect(screen.getByTestId('focus-status')).toHaveTextContent('In progress'));
+    now += 5 * 60_000;
+    act(() => (document.activeElement as HTMLElement).blur());
+    fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByRole('button', { name: 'Reset' })).toHaveFocus();
   });
 
   it('asks before resetting a session with more than a minute of focus', async () => {

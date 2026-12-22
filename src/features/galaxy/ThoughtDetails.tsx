@@ -195,7 +195,14 @@ export function ThoughtDetails({
 
       {!editing && (
         <footer className="flex items-center justify-end gap-2 border-t border-line px-5 py-3">
-          <button type="button" className="vs-btn vs-btn-quiet vs-btn-sm hover:!text-danger" onClick={() => setConfirmDelete(true)}>
+          <button
+            type="button"
+            className="vs-btn vs-btn-quiet vs-btn-sm hover:!text-danger"
+            onClick={(e) => {
+              e.currentTarget.focus(); // Safari does not focus clicked buttons; the dialog returns focus here.
+              setConfirmDelete(true);
+            }}
+          >
             <Trash2 size={14} aria-hidden="true" />
             Delete
           </button>

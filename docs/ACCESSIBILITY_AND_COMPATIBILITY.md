@@ -4,7 +4,11 @@ The shell includes a skip link and focuses the destination heading on explicit n
 
 Galaxy offers a paginated List for keyboard and screen-reader use. The Canvas map supports spatial navigation and is also operable by pointer or touch. Insights includes text summaries of the chart values. Reduced motion and the SVG Living Core fallback give access to writing without animated WebGL. Focus audio starts only after interaction.
 
-The responsive review covers 320×568, 375×812, 390×844, 430×932, 768×1024, 1366×768, 1440×900 and 1920×1080. Desktop and mobile Playwright coverage includes keyboard navigation, dialog focus, contrast checks and overflow. This targets selected WCAG 2.2 AA criteria. Full conformance, screen-reader interoperability, browser zoom, Firefox, Safari and real-device mobile coverage remain open.
+The responsive review covers 320×568, 375×812, 390×844, 430×932, 768×1024, 1366×768, 1440×900 and 1920×1080. Desktop and mobile Playwright coverage includes keyboard navigation, dialog focus, contrast checks and overflow. This targets selected WCAG 2.2 AA criteria. Full conformance, screen-reader interoperability, browser zoom, Safari and real-device mobile coverage remain open. Firefox and WebKit are covered by the same E2E suite in Playwright, not by the installed browsers.
+
+## V3.1.1 changes
+
+Dialogs wrap Tab and Shift+Tab between their first and last control instead of relying on each browser's native order. Settings, Reset and Delete receive focus when clicked, so closing the dialog returns there in WebKit too. After navigation, the new heading takes focus only if the user has not moved focus in the meantime. Text typed on Home before hydration is kept. In WebKit, Tab skips links by default, which is a browser setting.
 
 ## V3.1 changes
 

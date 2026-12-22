@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
+import { renderToString } from 'react-dom/server';
 import userEvent from '@testing-library/user-event';
 import type { VoidspaceDB } from '@/lib/storage/db';
 import { HomePanel } from '@/features/home/HomePanel';
@@ -41,6 +42,22 @@ describe('Home', () => {
     await user.click(screen.getByRole('link', { name: 'View in galaxy' }));
     expect(useAppStore.getState().galaxyFocusId).toBe(stored!.id);
     expect(onNavigate).toHaveBeenCalledWith('galaxy');
+  });
+
+  it('keeps and saves text typed into the server-rendered field before hydration', async () => {
+    const container = document.body.appendChild(document.createElement('div'));
+    container.innerHTML = renderToString(<HomePanel onNavigate={() => {}} />);
+    container.querySelector('textarea')!.value = 'typed before the scripts loaded';
+
+    const user = userEvent.setup();
+    render(<HomePanel onNavigate={() => {}} />, { container, hydrate: true });
+    expect(field()).toHaveValue('typed before the scripts loaded');
+    await user.click(screen.getByRole('radio', { name: 'Idea' }));
+    expect(field()).toHaveValue('typed before the scripts loaded');
+    await user.click(screen.getByRole('button', { name: 'Save thought' }));
+    await waitFor(async () => expect(await db.thoughts.count()).toBe(1));
+    expect((await db.thoughts.toArray())[0]).toMatchObject({ content: 'typed before the scripts loaded', category: 'idea' });
+    expect(field()).toHaveValue('');
   });
 
   it('saves with Enter and keeps Shift+Enter for new lines', async () => {

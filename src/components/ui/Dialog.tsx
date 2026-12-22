@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 
@@ -15,9 +15,23 @@ interface DialogProps {
   initialFocusRef?: React.RefObject<HTMLElement | null>;
 }
 
+const TABBABLE = 'a[href], button, input, select, textarea, [tabindex]';
+
+/** The dialog's controls in Tab order. A radio group has one stop: its checked option. */
+function tabStops(dialog: HTMLDialogElement): HTMLElement[] {
+  return [...dialog.querySelectorAll<HTMLElement>(TABBABLE)].filter((el) => {
+    if (el.tabIndex < 0 || el.matches(':disabled') || el.closest('dialog') !== dialog) return false;
+    if (el.checkVisibility && !el.checkVisibility({ visibilityProperty: true })) return false;
+    if (!(el instanceof HTMLInputElement) || el.type !== 'radio' || el.checked || !el.name) return true;
+    return !dialog.querySelector(`input[type="radio"][name="${CSS.escape(el.name)}"]:checked`);
+  });
+}
+
 /**
- * Modal built on the native <dialog> element: the browser provides the focus
- * trap, inert background and Escape handling. Focus returns to the opener on close.
+ * Modal built on the native <dialog> element: the browser provides the inert
+ * background and Escape handling. Tab wraps between the first and last control
+ * here, because Firefox and WebKit otherwise stop on the dialog box itself (and
+ * Firefox never leaves it backwards). Focus returns to the opener on close.
  */
 export function Dialog({ open, onClose, title, description, children, className, initialFocusRef }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -61,9 +75,25 @@ export function Dialog({ open, onClose, title, description, children, className,
     };
   }, []);
 
+  const wrapTab = (e: KeyboardEvent<HTMLDialogElement>) => {
+    const dialog = ref.current;
+    if (e.key !== 'Tab' || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || !dialog) return;
+    const active = document.activeElement;
+    if (active?.closest('dialog') !== dialog) return;
+    const stops = tabStops(dialog);
+    const first = stops[0];
+    const last = stops[stops.length - 1];
+    // Backwards, the dialog box or its scroll area counts as "before the first control".
+    const atEdge = e.shiftKey ? active === first || !stops.includes(active as HTMLElement) : active === last;
+    if (!atEdge) return;
+    e.preventDefault();
+    (e.shiftKey ? last : first)?.focus();
+  };
+
   return (
     <dialog
       ref={ref}
+      onKeyDown={wrapTab}
       aria-labelledby={titleId}
       aria-describedby={description ? descId : undefined}
       className={cn(

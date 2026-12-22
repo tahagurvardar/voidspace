@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, ArrowUpRight, Play, Sparkles, Wind } from 'lucide-react';
 import type { AppMode, ThoughtCategory } from '@/types';
 import { thoughtsRepository } from '@/lib/storage/thoughtsRepository';
@@ -94,6 +94,13 @@ export function HomePanel({ onNavigate }: { onNavigate: (m: AppMode) => void }) 
   const errorId = useId();
   const categoryName = useId();
   const headingId = useId();
+
+  // The field is server-rendered and usable before hydration. Adopt what was
+  // typed by then; the next render would otherwise reset it to the empty state.
+  useLayoutEffect(() => {
+    const typed = textareaRef.current?.value;
+    if (typed) setContent(typed);
+  }, []);
 
   useEffect(() => {
     if (!leaving) return;

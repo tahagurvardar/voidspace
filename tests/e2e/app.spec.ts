@@ -121,6 +121,28 @@ test.describe('home & navigation', () => {
     await expect(homeHeading(page)).toBeVisible();
   });
 
+  test('Shift+Tab cycles through the Settings controls and returns to where it started', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Settings' });
+    const close = dialog.getByRole('button', { name: 'Close', exact: true });
+    await close.focus();
+    const visited = new Set<string>();
+    let returned = false;
+    for (let i = 0; i < 40 && !returned; i++) {
+      await page.keyboard.press('Shift+Tab');
+      const stop = await page.evaluate(() => {
+        const el = document.activeElement!;
+        return { inside: !!el.closest('dialog'), type: el.getAttribute('type') ?? el.tagName.toLowerCase(), label: el.getAttribute('aria-label') };
+      });
+      expect(stop.inside, 'focus stays in the dialog').toBe(true);
+      visited.add(stop.type);
+      returned = stop.label === 'Close';
+    }
+    expect(returned, 'the cycle reaches Close again').toBe(true);
+    for (const type of ['checkbox', 'radio', 'range', 'number']) expect([...visited]).toContain(type);
+  });
+
   test('communicates the product immediately, without errors', async ({ page }) => {
     const errors = trackErrors(page);
     await page.goto('/');
@@ -214,6 +236,28 @@ test.describe('thoughts & galaxy persistence', () => {
     const list = page.getByTestId('galaxy-list');
     await page.getByRole('button', { name: 'List', exact: true }).click();
     await expect(list.getByText('Remember to water the plants')).toBeVisible();
+  });
+
+  test('text typed before the scripts load is kept and can be saved', async ({ page }) => {
+    let release!: () => void;
+    const scriptsAllowed = new Promise<void>((resolve) => (release = resolve));
+    await page.route('**/_next/static/**/*.js', async (route) => {
+      await scriptsAllowed;
+      await route.continue();
+    });
+    await page.goto('/', { waitUntil: 'commit' });
+    await thoughtField(page).click();
+    await page.keyboard.type('Written on a slow connection');
+    await expect(thoughtField(page)).toHaveValue('Written on a slow connection');
+    await expect(page.getByRole('radio', { name: 'Idea' })).toHaveCount(0); // not interactive yet
+    release();
+    await page.locator('label', { hasText: /^Idea$/ }).click();
+    await expect(thoughtField(page)).toHaveValue('Written on a slow connection');
+    await page.getByRole('button', { name: 'Save thought' }).click();
+    await expect(page.getByText('Thought saved to your galaxy.')).toBeVisible();
+    await page.reload();
+    const list = await openGalaxyList(page);
+    await expect(list.getByText('Written on a slow connection')).toBeVisible();
   });
 
   test('a thought that is let go is never stored', async ({ page }) => {
