@@ -109,6 +109,16 @@ describe('timer machine — basic lifecycle', () => {
 });
 
 describe('timer machine — background tabs', () => {
+  it('a backward clock adjustment cannot erase already credited focus time', () => {
+    const s = heartbeat(running(), T0 + 5 * MIN);
+    expect(elapsedMs(s, T0 + MIN)).toBe(5 * MIN);
+    const canceled = reset(s, T0 + MIN);
+    expect(canceled.record).toMatchObject({ actualFocusedSeconds: 300, endedAt: T0 + 5 * MIN });
+    const paused = pause(s, T0 + MIN).state;
+    expect(paused).toMatchObject({ status: 'paused', pausedAt: T0 + 5 * MIN, accumulatedMs: 5 * MIN });
+    expect(resume(paused, T0).state).toMatchObject({ status: 'running', segmentStartedAt: T0 + 5 * MIN });
+  });
+
   it('stays accurate when ticks are delayed or skipped entirely', () => {
     const s = running();
     // A throttled tab may not tick for minutes; one late tick sees the true remaining time.

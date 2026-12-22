@@ -1,57 +1,37 @@
-import { Archive, PenLine, Sparkles, Timer, type LucideIcon } from 'lucide-react';
+import { BarChart3, Focus, Home, Sparkles, Telescope, type LucideIcon } from 'lucide-react';
 import type { AppMode } from '@/types';
 
-export type NavMode = Exclude<AppMode, 'home' | 'archive'>;
-
 export interface ModeInfo {
-  id: Exclude<AppMode, 'home'>;
+  id: AppMode;
   label: string;
-  /** One line under the card label: what the mode does, in plain words. */
+  /** Document title suffix and the accessible description of the destination. */
   summary: string;
-  /** Heading when the mode is open. */
-  heading: string;
   icon: LucideIcon;
   shortcut: string;
 }
 
-export const MODES: Record<Exclude<AppMode, 'home'>, ModeInfo> = {
-  clear: {
-    id: 'clear',
-    label: 'Clear',
-    summary: 'Write a thought down. Keep it, or let it go.',
-    heading: 'Put it somewhere safe, or let it go.',
-    icon: PenLine,
-    shortcut: '1',
-  },
-  focus: {
-    id: 'focus',
-    label: 'Focus',
-    summary: 'Timed sessions from 15 to 50 minutes.',
-    heading: 'One thing, for a set time.',
-    icon: Timer,
-    shortcut: '2',
-  },
-  explore: {
-    id: 'explore',
-    label: 'Explore',
-    summary: 'Two small playgrounds for a creative break.',
-    heading: 'A short break for your hands and eyes.',
-    icon: Sparkles,
-    shortcut: '3',
-  },
-  archive: {
-    id: 'archive',
-    label: 'Archive',
-    summary: 'Saved thoughts and focus history.',
-    heading: 'Everything you chose to keep.',
-    icon: Archive,
-    shortcut: '4',
-  },
+export const MODES: Record<AppMode, ModeInfo> = {
+  home: { id: 'home', label: 'Home', summary: 'Write down what is on your mind.', icon: Home, shortcut: '1' },
+  galaxy: { id: 'galaxy', label: 'Galaxy', summary: 'Every saved thought as a star.', icon: Telescope, shortcut: '2' },
+  focus: { id: 'focus', label: 'Focus', summary: 'Timed focus sessions and breaks.', icon: Focus, shortcut: '3' },
+  insights: { id: 'insights', label: 'Insights', summary: 'Your focus and thinking rhythm.', icon: BarChart3, shortcut: '4' },
+  explore: { id: 'explore', label: 'Explore', summary: 'Two small playgrounds for a creative break.', icon: Sparkles, shortcut: '5' },
 };
 
-export const NAV_MODES: NavMode[] = ['clear', 'focus', 'explore'];
+/** The persistent navigation. Explore stays one click away from Home and in Settings → Keyboard. */
+export const NAV_MODES: readonly AppMode[] = ['home', 'galaxy', 'focus', 'insights'];
+
+export const SHORTCUTS: Record<string, AppMode> = { '1': 'home', '2': 'galaxy', '3': 'focus', '4': 'insights', '5': 'explore' };
+
+/** V2 links keep working: #clear opened the writing screen (now Home), #archive the archive (now Galaxy). */
+const LEGACY_HASHES: Record<string, AppMode> = { clear: 'home', archive: 'galaxy' };
 
 export function modeFromHash(hash: string): AppMode {
   const h = hash.replace(/^#/, '');
-  return h === 'clear' || h === 'focus' || h === 'explore' || h === 'archive' ? h : 'home';
+  if (h === 'galaxy' || h === 'focus' || h === 'insights' || h === 'explore') return h;
+  return LEGACY_HASHES[h] ?? 'home';
+}
+
+export function hashForMode(mode: AppMode): string {
+  return mode === 'home' ? '' : `#${mode}`;
 }

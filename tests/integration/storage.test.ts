@@ -107,10 +107,19 @@ describe('focus sessions repository', () => {
 });
 
 describe('preferences repository', () => {
+  it('keeps mode shortcuts enabled for older settings and persists an opt-out', async () => {
+    expect(normalizePreferences({ soundEnabled: true }).modeShortcutsEnabled).toBe(true);
+    expect(normalizePreferences({ modeShortcutsEnabled: 'false' }).modeShortcutsEnabled).toBe(true);
+    const r = createPreferencesRepository(() => db);
+    await r.patch({ modeShortcutsEnabled: false });
+    expect((await r.load()).modeShortcutsEnabled).toBe(false);
+    expect((await db.preferences.get('preferences'))?.modeShortcutsEnabled).toBe(false);
+  });
+
   it('returns defaults when nothing is stored, then round-trips', async () => {
     const r = createPreferencesRepository(() => db);
     expect(await r.load()).toEqual(DEFAULT_PREFERENCES);
-    await r.save({ ...DEFAULT_PREFERENCES, soundEnabled: true, volume: 0.3 });
+    await r.patch({ soundEnabled: true, volume: 0.3 });
     expect(await r.load()).toMatchObject({ soundEnabled: true, volume: 0.3 });
   });
 

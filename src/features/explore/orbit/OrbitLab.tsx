@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Magnet, RotateCcw, Wind } from 'lucide-react';
 import { usePreferencesStore } from '@/store/preferencesStore';
+import { canvasDpr, canvasFrameRate } from '@/lib/graphics/quality';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { useCanvasLoop } from '../useCanvasLoop';
 import { OrbitSimulation, type FieldMode } from './OrbitSimulation';
@@ -10,18 +11,25 @@ import { OrbitSimulation, type FieldMode } from './OrbitSimulation';
 export function particleBudget(quality: string, width: number): number {
   const small = width < 640;
   switch (quality) {
-    case 'high':
+    case 'cinematic':
       return small ? 900 : 1600;
-    case 'low':
-    case 'static':
+    case 'standard':
+      return small ? 700 : 1250;
+    case 'lite':
+    case 'reduced':
       return small ? 300 : 500;
     default:
       return small ? 550 : 1000;
   }
 }
 
-const BG = '#080c19';
+const BG = '#050811';
 const KEY_STEP = 24;
+const COLOR_BINS: ReadonlyArray<readonly [string, number, number]> = [
+  ['rgba(110, 100, 220, 0.75)', 0, 120],
+  ['rgba(140, 160, 255, 0.85)', 120, 360],
+  ['rgba(236, 230, 255, 0.95)', 360, Infinity],
+];
 
 export function OrbitLab() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -47,6 +55,7 @@ export function OrbitLab() {
       });
       sim.mode = mode;
       sim.intensity = intensity;
+      sim.setPointer(sim.width / 2, sim.height / 2, false);
       simRef.current = sim;
     }
     return simRef.current;
@@ -64,7 +73,8 @@ export function OrbitLab() {
   }, [intensity]);
 
   const { supported } = useCanvasLoop(canvasRef, {
-    maxDpr: 1.5,
+    maxDpr: canvasDpr(quality, 1.5),
+    maxFps: canvasFrameRate(quality, reducedMotion),
     onResize: (w, h) => simRef.current?.resize(w, h),
     onFrame: ({ ctx, dt, width, height }) => {
       const sim = getSim();
@@ -86,12 +96,7 @@ export function OrbitLab() {
       ctx.globalCompositeOperation = 'lighter';
       const { pos, vel, count } = sim;
       // Three colour bins by speed → three fill-style changes per frame, not thousands.
-      const bins: Array<[string, number, number]> = [
-        ['rgba(110, 100, 220, 0.75)', 0, 120],
-        ['rgba(140, 160, 255, 0.85)', 120, 360],
-        ['rgba(236, 230, 255, 0.95)', 360, Infinity],
-      ];
-      for (const [color, lo, hi] of bins) {
+      for (const [color, lo, hi] of COLOR_BINS) {
         ctx.fillStyle = color;
         for (let i = 0; i < count; i++) {
           const sp = Math.abs(vel[i * 2]!) + Math.abs(vel[i * 2 + 1]!);
@@ -131,6 +136,7 @@ export function OrbitLab() {
             min={0}
             max={1}
             step={0.05}
+            style={{ '--fill': `${intensity * 100}%` } as React.CSSProperties}
             value={intensity}
             onChange={(e) => setIntensity(Number(e.target.value))}
           />
@@ -147,7 +153,7 @@ export function OrbitLab() {
           Reset
         </button>
       </div>
-      <div className="relative overflow-hidden rounded-2xl border border-line bg-void">
+      <div className="vs-play-frame">
         <canvas
           ref={canvasRef}
           className="vs-play-canvas block w-full touch-none select-none outline-none focus-visible:ring-2 focus-visible:ring-violet-soft"
@@ -177,8 +183,8 @@ export function OrbitLab() {
               e.preventDefault();
               const on = !keyboardField;
               setKeyboardField(on);
-              const x = sim.pointer.x || sim.width / 2;
-              const y = sim.pointer.y || sim.height / 2;
+              const x = sim.pointer.x;
+              const y = sim.pointer.y;
               sim.setPointer(x, y, on);
               return;
             }
@@ -191,8 +197,8 @@ export function OrbitLab() {
             const m = moves[e.key];
             if (!m) return;
             e.preventDefault();
-            const x = Math.min(sim.width, Math.max(0, (sim.pointer.x || sim.width / 2) + m[0]));
-            const y = Math.min(sim.height, Math.max(0, (sim.pointer.y || sim.height / 2) + m[1]));
+            const x = Math.min(sim.width, Math.max(0, sim.pointer.x + m[0]));
+            const y = Math.min(sim.height, Math.max(0, sim.pointer.y + m[1]));
             sim.setPointer(x, y, keyboardField);
           }}
           onBlur={() => {

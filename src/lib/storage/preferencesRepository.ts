@@ -1,7 +1,7 @@
 import { DEFAULT_PREFERENCES, type Preferences } from '@/types';
 import { partialPreferencesSchema } from '@/lib/validation/schemas';
 import { getDb, type VoidspaceDB } from './db';
-import { guard } from './errors';
+import { StorageError, guard } from './errors';
 
 /**
  * Merges whatever valid fields are stored over the defaults.
@@ -27,10 +27,31 @@ export function createPreferencesRepository(db: () => VoidspaceDB = getDb) {
       return normalizePreferences(row);
     },
 
-    async save(prefs: Preferences): Promise<void> {
-      const valid = normalizePreferences(prefs);
-      await guard(() => db().preferences.put({ key: 'preferences', ...valid }));
+    async read() {
+      const database = db();
+      return guard(() => database.transaction('r', database.preferences, database.focusState, async () => ({
+        prefs: normalizePreferences(await database.preferences.get('preferences')),
+        generation: (await database.focusState.get('focus'))?.generation ?? 0,
+      })));
     },
+
+    // Persist explicit user intent, not a potentially stale complete snapshot.
+    async patch(patch: Partial<Preferences>, expectedGeneration?: number): Promise<Preferences> {
+      const valid = partialPreferencesSchema.safeParse(patch);
+      if (!valid.success) throw new StorageError('validation', 'Invalid settings.');
+      const database = db();
+      return guard(() => database.transaction('rw', database.preferences, database.focusState, async () => {
+        const generation = (await database.focusState.get('focus'))?.generation ?? 0;
+        if (expectedGeneration !== undefined && expectedGeneration !== generation) {
+          throw new StorageError('validation', 'Data was deleted in another tab. Please try again.');
+        }
+        const current = normalizePreferences(await database.preferences.get('preferences'));
+        const next = normalizePreferences({ ...current, ...valid.data });
+        await database.preferences.put({ key: 'preferences', ...next });
+        return next;
+      }));
+    },
+
   };
 }
 

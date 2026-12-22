@@ -5,43 +5,42 @@ import { soundEngine } from '@/lib/audio/soundEngine';
 
 interface PreferencesState {
   prefs: Preferences;
+  generation: number;
   loaded: boolean;
-  /** Last persistence error message, if saving failed. */
   error: string | null;
   load: () => Promise<void>;
   update: (patch: Partial<Preferences>) => Promise<void>;
-  /** Replace in-memory state without persisting (e.g. after an import or data deletion). */
-  hydrate: (prefs: Preferences) => void;
 }
 
-export const usePreferencesStore = create<PreferencesState>()((set, get) => ({
-  prefs: DEFAULT_PREFERENCES,
-  loaded: false,
-  error: null,
-  load: async () => {
+export const usePreferencesStore = create<PreferencesState>()((set, get) => {
+  let readSequence = 0;
+  const load = async () => {
+    const sequence = ++readSequence;
     try {
-      const prefs = await preferencesRepository.load();
-      set({ prefs, loaded: true, error: null });
+      const { prefs, generation } = await preferencesRepository.read();
+      if (sequence !== readSequence) return;
+      set({ prefs, generation, loaded: true, error: null });
+      soundEngine.configure(prefs);
     } catch (e) {
+      if (sequence !== readSequence) return;
       set({ loaded: true, error: e instanceof Error ? e.message : 'Could not load settings.' });
     }
-    soundEngine.configure(get().prefs);
-  },
-  update: async (patch) => {
-    const prefs = { ...get().prefs, ...patch };
-    // Apply immediately so the interface responds even if storage is slow or unavailable.
-    set({ prefs });
-    soundEngine.configure(prefs);
-    try {
-      await preferencesRepository.save(prefs);
-      set({ error: null });
-    } catch (e) {
-      set({ error: e instanceof Error ? e.message : 'Could not save settings.' });
-      throw e;
-    }
-  },
-  hydrate: (prefs) => {
-    set({ prefs });
-    soundEngine.configure(prefs);
-  },
-}));
+  };
+  return {
+    prefs: DEFAULT_PREFERENCES,
+    generation: 0,
+    loaded: false,
+    error: null,
+    load,
+    update: async (patch) => {
+      try {
+        await preferencesRepository.patch(patch, get().generation);
+        await load();
+      } catch (e) {
+        await load();
+        set({ error: e instanceof Error ? e.message : 'Could not save settings.' });
+        throw e;
+      }
+    },
+  };
+});

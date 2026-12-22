@@ -3,11 +3,13 @@
 import { useId, useRef, useState } from 'react';
 import { Eraser, Volume2, VolumeX } from 'lucide-react';
 import { soundEngine } from '@/lib/audio/soundEngine';
+import { usePreferencesStore } from '@/store/preferencesStore';
+import { canvasDpr, canvasFrameRate } from '@/lib/graphics/quality';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { useCanvasLoop } from '../useCanvasLoop';
 import { EchoField, WAVE_LIFETIME_S } from './EchoField';
 
-const BG = '#080c19';
+const BG = '#050811';
 const DRAG_EMIT_MS = 140;
 const KEY_STEP = 32;
 
@@ -29,10 +31,12 @@ export function EchoWaves() {
   const lastDragEmit = useRef(0);
   const dragging = useRef(false);
   const reducedMotion = useReducedMotion();
+  const quality = usePreferencesStore((s) => s.prefs.graphicsQuality);
   const hintId = useId();
 
   const { wake, supported } = useCanvasLoop(canvasRef, {
-    maxDpr: 2,
+    maxDpr: canvasDpr(quality, 2),
+    maxFps: canvasFrameRate(quality, reducedMotion),
     onResize: (w, h) => {
       size.current = { w, h };
     },
@@ -82,8 +86,8 @@ export function EchoWaves() {
 
       const alive = !field.isIdle;
       if (alive !== hasWaves) setHasWaves(alive);
-      // Sleep when nothing is moving.
-      return alive || cursor.current !== null;
+      // A stationary cursor needs no animation; focus, blur and arrow keys wake the loop.
+      return alive;
     },
   });
 
@@ -126,7 +130,7 @@ export function EchoWaves() {
           Clear
         </button>
       </div>
-      <div className="relative overflow-hidden rounded-2xl border border-line bg-void">
+      <div className="vs-play-frame">
         <canvas
           ref={canvasRef}
           className="vs-play-canvas block w-full touch-none select-none outline-none focus-visible:ring-2 focus-visible:ring-violet-soft"

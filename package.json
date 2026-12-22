@@ -1,12 +1,12 @@
 {
   "name": "voidspace",
-  "version": "2.0.0",
+  "version": "3.1.0",
   "private": true,
   "description": "VOIDSPACE — a local-first place to think, focus & explore.",
   "license": "UNLICENSED",
   "type": "module",
   "engines": {
-    "node": ">=20.9.0"
+    "node": "^22.22.2 || ^24.15.0 || >=26"
   },
   "scripts": {
     "dev": "next dev",
@@ -25,7 +25,7 @@
     "dexie-react-hooks": "^4.4.0",
     "lucide-react": "^1.57.0",
     "motion": "^14.2.0",
-    "next": "16.4.1",
+    "next": "16.4.5",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "three": "0.186.1",
@@ -45,7 +45,7 @@
     "@types/three": "0.186.0",
     "@vitejs/plugin-react": "^6.1.2",
     "eslint": "9.39.5",
-    "eslint-config-next": "16.4.1",
+    "eslint-config-next": "16.4.5",
     "fake-indexeddb": "^6.2.5",
     "jsdom": "^30.1.2",
     "tailwindcss": "4.3.3",

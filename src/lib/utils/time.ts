@@ -21,7 +21,14 @@ export function formatDuration(seconds: number): string {
   return `${h} h ${String(m).padStart(2, '0')} min`;
 }
 
-const dateFormatter = new Intl.DateTimeFormat(undefined, {
+/**
+ * The interface is written in English, so dates are formatted in English too:
+ * mixing an English UI with, say, Turkish month names reads as a defect.
+ * Time zone and 12/24-hour preferences still follow the device.
+ */
+export const APP_LOCALE = 'en';
+
+const dateFormatter = new Intl.DateTimeFormat(APP_LOCALE, {
   month: 'short',
   day: 'numeric',
   hour: '2-digit',

@@ -26,7 +26,13 @@ export function ExplorePanel() {
   };
 
   return (
-    <div className="flex flex-col gap-5">
+    <section aria-labelledby="explore-heading" className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-5 px-5 pt-6 pb-10 sm:px-8 lg:pt-10">
+      <div className="flex flex-col gap-1">
+        <h1 id="explore-heading" tabIndex={-1} className="font-display text-[2rem] leading-tight text-ink outline-none sm:text-[2.4rem]">
+          Explore
+        </h1>
+        <p className="text-sm text-ink-muted">Two small playgrounds for a creative break. Nothing here is saved.</p>
+      </div>
       <div
         role="tablist"
         aria-label="Experiences"
@@ -84,6 +90,6 @@ export function ExplorePanel() {
           </section>
         ) : null,
       )}
-    </div>
+    </section>
   );
 }

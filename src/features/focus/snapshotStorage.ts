@@ -3,9 +3,8 @@ import { focusSessionSchema, idSchema, FOCUS_MAX_MINUTES, FOCUS_MIN_MINUTES } fr
 import type { TimerState } from './timerMachine';
 
 /**
- * The live timer is mirrored to localStorage (synchronous, survives reloads,
- * and fires `storage` events so other tabs stay in sync). Finished sessions
- * live in IndexedDB; this snapshot only holds the one in-progress timer.
+ * Legacy v1 timer snapshot, read only for migration to IndexedDB v2.
+ * Do not use localStorage as the authoritative live timer.
  */
 export const FOCUS_SNAPSHOT_KEY = 'voidspace.focus.v1';
 
@@ -14,7 +13,7 @@ const planned = z
   .int()
   .min(FOCUS_MIN_MINUTES * 60)
   .max(FOCUS_MAX_MINUTES * 60);
-const ts = z.number().finite().nonnegative();
+const ts = z.number().int().min(Date.UTC(2000, 0, 1)).max(8_640_000_000_000_000).refine((v) => v <= Date.now() + 2 * 86_400_000);
 
 const snapshotSchema = z.discriminatedUnion('status', [
   z.object({ status: z.literal('idle'), plannedSeconds: planned }),
@@ -24,7 +23,7 @@ const snapshotSchema = z.discriminatedUnion('status', [
     plannedSeconds: planned,
     startedAt: ts,
     segmentStartedAt: ts,
-    accumulatedMs: ts,
+    accumulatedMs: z.number().int().nonnegative(),
     lastSeenAt: ts,
   }),
   z.object({
@@ -32,12 +31,19 @@ const snapshotSchema = z.discriminatedUnion('status', [
     sessionId: idSchema,
     plannedSeconds: planned,
     startedAt: ts,
-    accumulatedMs: ts,
+    accumulatedMs: z.number().int().nonnegative(),
     pausedAt: ts,
     lastSeenAt: ts,
   }),
   z.object({ status: z.literal('completed'), plannedSeconds: planned, session: focusSessionSchema }),
-]);
+]).refine((s) => {
+  if (s.status === 'running' || s.status === 'paused') {
+    const segment = s.status === 'running' ? s.segmentStartedAt : s.pausedAt;
+    return s.startedAt <= segment && segment <= s.lastSeenAt &&
+      s.accumulatedMs < s.plannedSeconds * 1000 && s.accumulatedMs <= segment - s.startedAt;
+  }
+  return s.status !== 'completed' || (s.session.status === 'completed' && s.plannedSeconds === s.session.plannedDurationSeconds);
+});
 
 function storage(): Storage | null {
   try {
@@ -58,18 +64,10 @@ export function parseFocusSnapshot(raw: string | null): TimerState | null {
 }
 
 export function loadFocusSnapshot(): TimerState | null {
-  return parseFocusSnapshot(storage()?.getItem(FOCUS_SNAPSHOT_KEY) ?? null);
-}
-
-/** Returns false if the snapshot could not be written (storage full or disabled). */
-export function saveFocusSnapshot(state: TimerState): boolean {
-  const s = storage();
-  if (!s) return false;
   try {
-    s.setItem(FOCUS_SNAPSHOT_KEY, JSON.stringify(state));
-    return true;
+    return parseFocusSnapshot(storage()?.getItem(FOCUS_SNAPSHOT_KEY) ?? null);
   } catch {
-    return false;
+    return null;
   }
 }
 
